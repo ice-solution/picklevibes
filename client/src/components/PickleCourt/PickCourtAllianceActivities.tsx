@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import apiConfig from '../../config/api';
 import { resolveMediaUrl } from '../../utils/storeBrandUtils';
-import { ArrowRightIcon, CalendarDaysIcon, MapPinIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, MapPinIcon } from '@heroicons/react/24/outline';
 
 type AllianceActivity = {
   id: string;
@@ -26,7 +26,7 @@ function formatWhen(dateString: string) {
   });
 }
 
-/** 首頁近期活動：只做瀏覽，報名留喺詳情頁 */
+/** 首頁近期活動：橫向卡片（跟 mockup）；報名留喺詳情頁 */
 const PickCourtAllianceActivities: React.FC = () => {
   const [activities, setActivities] = useState<AllianceActivity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ const PickCourtAllianceActivities: React.FC = () => {
     const base = apiConfig.API_BASE_URL.replace(/\/$/, '');
     setLoading(true);
     setError('');
-    fetch(`${base}/platform/alliance/activities?limit=6`)
+    fetch(`${base}/platform/alliance/activities?limit=8`)
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.message || '載入活動失敗');
@@ -54,26 +54,28 @@ const PickCourtAllianceActivities: React.FC = () => {
   }, []);
 
   return (
-    <section id="activities" className="py-12 lg:py-16 bg-slate-50 border-b border-slate-100">
+    <section id="activities" className="py-10 lg:py-12 bg-slate-50 border-b border-slate-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-xl lg:text-2xl font-bold text-pickcourt-navy">近期活動</h2>
+            <h2 className="text-xl lg:text-2xl font-bold text-pickcourt-navy">活動 / 課程</h2>
             <p className="mt-1 text-sm text-slate-500">想報名先睇詳情；唔急都可以慢慢揀。</p>
           </div>
           <Link
             to="/activities"
-            className="text-sm font-medium text-pickcourt-navy/70 hover:text-pickcourt-navy underline underline-offset-2"
+            className="text-sm font-semibold text-pickcourt-navy/70 hover:text-pickcourt-navy"
           >
-            全部活動
+            更多
           </Link>
         </div>
 
         {loading && (
-          <div className="space-y-2" aria-busy="true">
-            <p className="text-sm text-slate-500">載入活動…</p>
+          <div className="flex gap-4 overflow-hidden" aria-busy="true">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-16 rounded-xl bg-slate-200/60 animate-pulse" />
+              <div
+                key={i}
+                className="shrink-0 w-[260px] h-44 rounded-2xl bg-slate-200/70 animate-pulse"
+              />
             ))}
           </div>
         )}
@@ -92,32 +94,40 @@ const PickCourtAllianceActivities: React.FC = () => {
         )}
 
         {!loading && !error && activities.length > 0 && (
-          <ul className="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-white overflow-hidden">
+          <ul className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory">
             {activities.map((activity) => {
               const logoSrc = resolveMediaUrl(activity.store?.logoUrl);
               return (
-                <li key={activity.id}>
+                <li key={activity.id} className="snap-start shrink-0 w-[min(78vw,280px)] lg:w-[300px]">
                   <Link
                     to={`/activities/${activity.id}`}
-                    className="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 transition-colors"
+                    className="block h-full rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] transition-shadow"
                   >
-                    {logoSrc ? (
-                      <img
-                        src={logoSrc}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-9 w-9 rounded-lg object-contain bg-slate-50 shrink-0"
-                      />
-                    ) : (
-                      <span className="h-9 w-9 rounded-lg bg-slate-100 shrink-0" aria-hidden />
-                    )}
-                    <span className="flex-1 min-w-0">
-                      <span className="block font-semibold text-pickcourt-navy truncate">
+                    <div className="h-28 flex items-center justify-center bg-gradient-to-br from-pickcourt-navy/90 to-pickcourt-navy-light px-4">
+                      {logoSrc ? (
+                        <img
+                          src={logoSrc}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="max-h-16 max-w-[70%] object-contain brightness-0 invert opacity-95"
+                        />
+                      ) : (
+                        <span className="text-pickcourt-gold font-bold text-sm tracking-wide">
+                          {activity.store?.name || 'PickCourt'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <p className="font-bold text-pickcourt-navy leading-snug line-clamp-2">
                         {activity.title}
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
-                        {activity.store?.name && <span>{activity.store.name}</span>}
+                      </p>
+                      {activity.store?.name && (
+                        <p className="mt-1 text-xs font-medium text-pickcourt-gold-dark truncate">
+                          {activity.store.name}
+                        </p>
+                      )}
+                      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                         <span className="inline-flex items-center gap-0.5">
                           <CalendarDaysIcon className="h-3.5 w-3.5" />
                           {formatWhen(activity.startDate)}
@@ -128,9 +138,8 @@ const PickCourtAllianceActivities: React.FC = () => {
                             {activity.location}
                           </span>
                         )}
-                      </span>
-                    </span>
-                    <ArrowRightIcon className="h-4 w-4 text-slate-300 shrink-0" />
+                      </p>
+                    </div>
                   </Link>
                 </li>
               );

@@ -14,8 +14,10 @@ export const PLATFORM_URL =
 export const PLATFORM_EMAIL =
   process.env.REACT_APP_PLATFORM_EMAIL || 'info@pickcourt.hk';
 
-export const PLATFORM_LOGO_PATH = '/pickcourt_logo.jpg';
-export const PLATFORM_OG_IMAGE = '/pickcourt_logo.jpg';
+/** 新品牌標誌（emblem + wordmark）；nav／OG 用 png／webp */
+export const PLATFORM_LOGO_PATH = '/images/pickcourt-logo.webp';
+export const PLATFORM_LOGO_FALLBACK_PATH = '/pickcourt_logo.png';
+export const PLATFORM_OG_IMAGE = '/pickcourt_logo.png';
 
 export const DEFAULT_SEO_TITLE = `${PLATFORM_NAME} | 聯盟式匹克球平台 · ${PLATFORM_TAGLINE}`;
 export const DEFAULT_SEO_DESCRIPTION =

@@ -20,6 +20,11 @@ import {
   getAdminPortalLabel,
   getAdminPortalPath,
 } from '../../utils/authRedirect';
+import {
+  PLATFORM_LOGO_FALLBACK_PATH,
+  PLATFORM_LOGO_PATH,
+  PLATFORM_NAME,
+} from '../../constants/platformBrand';
 
 type NavLink =
   | { to: string; label: string }
@@ -171,11 +176,18 @@ const PickleCourtNav: React.FC = () => {
     <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-pickcourt-gold/20 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 lg:h-20">
-          <Link to={PICKCOURT_HOME} className="flex items-center gap-3 shrink-0">
+          <Link to={PICKCOURT_HOME} className="flex items-center shrink-0" aria-label={PLATFORM_NAME}>
             <img
-              src="/pickcourt_logo.jpg"
-              alt="PickCourt"
-              className="h-10 w-auto lg:h-12 object-contain"
+              src={PLATFORM_LOGO_PATH}
+              alt={PLATFORM_NAME}
+              width={160}
+              height={160}
+              className="h-11 w-auto lg:h-[3.25rem] max-w-[7.5rem] lg:max-w-[9rem] object-contain object-left"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (img.src.includes(PLATFORM_LOGO_FALLBACK_PATH)) return;
+                img.src = PLATFORM_LOGO_FALLBACK_PATH;
+              }}
             />
           </Link>
 

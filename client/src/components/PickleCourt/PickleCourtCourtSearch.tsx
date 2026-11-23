@@ -96,6 +96,33 @@ function maxDateYmd(days = 30) {
   return hkYmdFromDate(d);
 }
 
+/** 首頁日期橫列：今日起 N 日 */
+function buildDateStrip(days = 14): { ymd: string; weekday: string; dayLabel: string; isToday: boolean }[] {
+  const today = todayYmd();
+  const out: { ymd: string; weekday: string; dayLabel: string; isToday: boolean }[] = [];
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const ymd = hkYmdFromDate(d);
+    const parts = new Intl.DateTimeFormat('zh-HK', {
+      timeZone: 'Asia/Hong_Kong',
+      weekday: 'short',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(d);
+    const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
+    const month = parts.find((p) => p.type === 'month')?.value || '';
+    const day = parts.find((p) => p.type === 'day')?.value || '';
+    out.push({
+      ymd,
+      weekday: i === 0 ? '今日' : weekday,
+      dayLabel: `${month}/${day}`,
+      isToday: ymd === today,
+    });
+  }
+  return out;
+}
+
 /** 與 TimeSlotSelector／後端一致：開始前 15 分鐘內視作已過 */
 function isStartTimePast(dateYmd: string, startTime: string, now = new Date()) {
   if (dateYmd !== hkYmdFromDate(now)) return false;
@@ -336,60 +363,68 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
   const courtTypeLabel =
     COURT_TYPE_OPTIONS.find((o) => o.value === (data?.query.courtType || courtType))?.label || '全部場地';
 
+  const dateStrip = buildDateStrip(14);
+
   return (
     <div id="search">
-      {/* Search hero */}
-      <div className={`relative ${embedded ? 'pt-24 lg:pt-28' : 'pt-10 lg:pt-14'} pb-12 lg:pb-16 overflow-hidden`}>
-        <div className="absolute inset-0 bg-gradient-to-br from-pickcourt-navy-dark via-pickcourt-navy to-pickcourt-navy-light" />
+      {/* Search hero — desktop：左文案 + 右白卡；手機：直欄跟 mockup */}
+      <div
+        className={`relative ${
+          embedded ? 'pt-20 lg:pt-24' : 'pt-10 lg:pt-14'
+        } pb-10 lg:pb-14 overflow-hidden`}
+      >
+        <div className="absolute inset-0 bg-pickcourt-navy" />
         <div
-          className="absolute inset-0 opacity-10"
+          className="absolute inset-0 opacity-[0.12]"
           style={{
-            backgroundImage: `radial-gradient(circle at 20% 50%, #c9a227 0%, transparent 50%),
-              radial-gradient(circle at 80% 20%, #c9a227 0%, transparent 40%)`,
+            backgroundImage: `radial-gradient(ellipse at 15% 40%, #c9a227 0%, transparent 55%),
+              radial-gradient(ellipse at 85% 10%, #c9a227 0%, transparent 45%)`,
           }}
         />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white max-w-3xl leading-tight">
-            揀日子，即睇全港空場
-          </h1>
-          <p className="mt-4 text-white/70 text-lg max-w-2xl">
-            先揀地區、日期同打幾耐；要改開場時間或場類型再展開。
-          </p>
+          <div className="max-w-2xl lg:max-w-none">
+            <h1 className="text-[1.65rem] sm:text-3xl lg:text-4xl xl:text-[2.5rem] font-bold text-white leading-[1.25] tracking-tight max-w-3xl">
+              一鍵搜尋，全港匹克球場地輕鬆預約
+            </h1>
+            <p className="mt-3 text-sky-200/90 text-sm sm:text-base lg:text-lg">
+              聯盟場地即時空缺 ・ 活動報名
+            </p>
+          </div>
 
-          <form onSubmit={handleSubmit} className="mt-8 lg:mt-10 space-y-3">
-            {/* 地區：先港／九／新，再細區 clickbox */}
-            <div className="bg-white/10 border border-white/20 rounded-xl px-4 py-3">
-              <div className="flex items-center gap-2 mb-2">
-                <MapPinIcon className="h-4 w-4 text-white/80 shrink-0" />
-                <p className="text-xs font-semibold text-white/80 uppercase tracking-wide">地區</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {HK_REGION_OPTIONS.map((o) => {
-                  const active = region === o.value && !district;
-                  const regionActive = o.value !== '' && region === o.value;
-                  return (
-                    <button
-                      key={o.value || 'all'}
-                      type="button"
-                      onClick={() => selectRegion(o.value)}
-                      className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                        active || regionActive
-                          ? 'bg-pickcourt-gold text-pickcourt-navy-dark'
-                          : 'bg-white/90 text-pickcourt-navy hover:bg-white'
-                      }`}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {region && regionDistricts.length > 0 && (
-                <div className="mt-3 pt-3 border-t border-white/15">
-                  <p className="text-xs text-white/70 mb-2">
-                    {region}細區（可選；唔揀＝成個{region}）
-                  </p>
-                  <div className="flex flex-wrap gap-2">
+          <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
+            <form
+              onSubmit={handleSubmit}
+              className="lg:col-span-7 xl:col-span-6 bg-white rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.28)] p-4 sm:p-5 lg:p-6 space-y-4 min-w-0"
+            >
+              {/* 地區 */}
+              <div>
+                <div className="flex items-center gap-1.5 mb-2">
+                  <MapPinIcon className="h-4 w-4 text-pickcourt-navy/50 shrink-0" />
+                  <p className="text-xs font-semibold text-slate-500">地區</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {HK_REGION_OPTIONS.map((o) => {
+                    const active = region === o.value && !district;
+                    const regionActive = o.value !== '' && region === o.value;
+                    return (
+                      <button
+                        key={o.value || 'all'}
+                        type="button"
+                        onClick={() => selectRegion(o.value)}
+                        className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
+                          active || regionActive
+                            ? 'bg-pickcourt-navy text-white'
+                            : 'bg-slate-100 text-pickcourt-navy hover:bg-slate-200'
+                        }`}
+                      >
+                        {o.label === '全港' || o.value === '' ? '全港' : o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {region && regionDistricts.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {regionDistricts.map((d) => {
                       const active = district === d;
                       return (
@@ -397,10 +432,10 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                           key={d}
                           type="button"
                           onClick={() => selectDistrict(d)}
-                          className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                             active
-                              ? 'bg-white text-pickcourt-navy ring-2 ring-pickcourt-gold'
-                              : 'bg-white/20 text-white hover:bg-white/30'
+                              ? 'bg-pickcourt-gold/25 text-pickcourt-navy ring-1 ring-pickcourt-gold'
+                              : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                           }`}
                         >
                           {districtShortLabel(d)}
@@ -408,40 +443,59 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                       );
                     })}
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
 
-            {/* Step A：日期 · 時長 */}
-            <div className="bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col lg:flex-row lg:items-stretch">
-              <div className="flex-1 min-w-0 border-b lg:border-b-0 lg:border-r border-gray-200 px-4 py-3 lg:py-4">
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  日期
-                </label>
-                <div className="flex items-center gap-2 mt-1">
-                  <CalendarDaysIcon className="h-5 w-5 text-gray-400 shrink-0" />
+              {/* 日期橫列 */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <CalendarDaysIcon className="h-4 w-4 text-pickcourt-navy/50 shrink-0" />
+                    <p className="text-xs font-semibold text-slate-500">日期</p>
+                  </div>
                   <input
                     type="date"
                     value={date}
                     min={todayYmd()}
                     max={maxDateYmd(30)}
                     onChange={(e) => handleDateChange(e.target.value)}
-                    className="w-full text-base font-medium text-gray-900 outline-none bg-transparent"
-                    required
+                    className="text-xs text-slate-500 bg-transparent outline-none"
+                    aria-label="選擇其他日期"
                   />
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
+                  {dateStrip.map((d) => {
+                    const active = date === d.ymd;
+                    return (
+                      <button
+                        key={d.ymd}
+                        type="button"
+                        onClick={() => handleDateChange(d.ymd)}
+                        className={`shrink-0 min-w-[4.25rem] rounded-xl px-2.5 py-2 text-center transition-colors ${
+                          active
+                            ? 'bg-pickcourt-navy text-white'
+                            : 'bg-slate-100 text-pickcourt-navy hover:bg-slate-200'
+                        }`}
+                      >
+                        <span className="block text-[11px] font-medium opacity-80">{d.weekday}</span>
+                        <span className="block text-sm font-bold mt-0.5">{d.dayLabel}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="flex-1 min-w-[140px] border-b lg:border-b-0 lg:border-r border-gray-200 px-4 py-3 lg:py-4">
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  時長
-                </label>
-                <div className="mt-2 inline-flex w-full rounded-lg border border-gray-200 overflow-hidden text-sm">
+              {/* 時長 1h / 2h（PRODUCT：無 1.5h） */}
+              <div>
+                <p className="text-xs font-semibold text-slate-500 mb-2">時長</p>
+                <div className="inline-flex w-full sm:w-auto rounded-xl border border-slate-200 overflow-hidden text-sm">
                   <button
                     type="button"
                     onClick={() => setDuration('60')}
-                    className={`flex-1 py-2 font-semibold ${
-                      duration === '60' ? 'bg-pickcourt-navy text-white' : 'bg-white text-gray-700'
+                    className={`flex-1 sm:min-w-[7rem] px-4 py-2.5 font-semibold transition-colors ${
+                      duration === '60'
+                        ? 'bg-pickcourt-navy text-white'
+                        : 'bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     1 小時
@@ -449,8 +503,10 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                   <button
                     type="button"
                     onClick={() => setDuration('120')}
-                    className={`flex-1 py-2 font-semibold ${
-                      duration === '120' ? 'bg-pickcourt-navy text-white' : 'bg-white text-gray-700'
+                    className={`flex-1 sm:min-w-[7rem] px-4 py-2.5 font-semibold transition-colors border-l border-slate-200 ${
+                      duration === '120'
+                        ? 'bg-pickcourt-navy text-white'
+                        : 'bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
                     2 小時
@@ -461,80 +517,92 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
               <button
                 type="submit"
                 disabled={loading || timeOptions.length === 0}
-                className="flex items-center justify-center gap-2 bg-[#0062E3] hover:bg-[#0050b8] disabled:opacity-70 text-white font-bold text-lg px-8 py-4 lg:py-0 lg:min-w-[140px] transition-colors shrink-0"
+                className="w-full flex items-center justify-center gap-2 rounded-xl bg-pickcourt-gold hover:bg-pickcourt-gold-dark disabled:opacity-60 text-pickcourt-navy-dark font-bold text-base sm:text-lg px-6 py-3.5 transition-colors"
               >
-                <MagnifyingGlassIcon className="h-6 w-6" />
-                {loading ? '搵緊場…' : '搵場'}
+                <MagnifyingGlassIcon className="h-5 w-5 sm:h-6 sm:w-6" />
+                {loading ? '搵緊空缺…' : '搜尋空缺'}
               </button>
-            </div>
 
-            <p className="mt-3 text-sm text-white/75 flex items-center gap-1.5">
-              <ClockIcon className="h-4 w-4 shrink-0" />
-              預設開場 {startTime || '—'}
-              {timeOptions.length === 0 ? '（今日已無可用時段，請改明日）' : '（可於下方改）'}
-            </p>
+              <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                <ClockIcon className="h-3.5 w-3.5 shrink-0" />
+                預設開場 {startTime || '—'}
+                {timeOptions.length === 0
+                  ? '（今日已無可用時段，請改明日）'
+                  : '・可展開改開場時間／場類型'}
+              </p>
 
-            {/* Step B：時段 chips + 場類型 */}
-            <div className="mt-3 space-y-3">
-              {(showMoreFilters || searched) && (
-                <div className="bg-white/10 border border-white/20 rounded-xl px-3 py-3">
-                  <p className="text-xs font-semibold text-white/80 uppercase tracking-wide mb-2">
-                    開始時間
-                  </p>
-                  <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-                    {timeOptions.length === 0 ? (
-                      <span className="text-sm text-white/70">今日已無可用時段</span>
-                    ) : (
-                      timeOptions.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setStartTime(t)}
-                          className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                            startTime === t
-                              ? 'bg-pickcourt-gold text-pickcourt-navy-dark'
-                              : 'bg-white/90 text-pickcourt-navy hover:bg-white'
-                          }`}
-                        >
-                          {t}
-                        </button>
-                      ))
+              {/* Step B */}
+              <div className="space-y-3 border-t border-slate-100 pt-3">
+                {(showMoreFilters || searched) && (
+                  <div>
+                    <p className="text-xs font-semibold text-slate-500 mb-2">開始時間</p>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {timeOptions.length === 0 ? (
+                        <span className="text-sm text-slate-500">今日已無可用時段</span>
+                      ) : (
+                        timeOptions.map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setStartTime(t)}
+                            className={`shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                              startTime === t
+                                ? 'bg-pickcourt-navy text-white'
+                                : 'bg-slate-100 text-pickcourt-navy hover:bg-slate-200'
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {!showMoreFilters ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreFilters(true)}
+                    className="text-sm text-pickcourt-navy/70 hover:text-pickcourt-navy underline underline-offset-2"
+                  >
+                    改開場時間／場地類型
+                  </button>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 mb-1.5">
+                      場地類型
+                    </label>
+                    <select
+                      value={courtType}
+                      onChange={(e) => setCourtType(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 text-sm font-medium text-pickcourt-navy px-3 py-2.5 bg-white"
+                    >
+                      {COURT_TYPE_OPTIONS.map((o) => (
+                        <option key={o.value || 'all'} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                    {courtType && COURT_TYPE_DESCRIPTIONS[courtType] && (
+                      <p className="mt-1.5 text-xs text-slate-500">
+                        {COURT_TYPE_DESCRIPTIONS[courtType]}
+                      </p>
                     )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            </form>
 
-              {!showMoreFilters ? (
-                <button
-                  type="button"
-                  onClick={() => setShowMoreFilters(true)}
-                  className="text-sm text-white/80 hover:text-white underline underline-offset-2"
-                >
-                  改開場時間／場地類型
-                </button>
-              ) : (
-                <div className="bg-white/10 border border-white/20 rounded-xl px-4 py-3">
-                  <label className="block text-xs font-semibold text-white/80 uppercase tracking-wide">
-                    場地類型
-                  </label>
-                  <select
-                    value={courtType}
-                    onChange={(e) => setCourtType(e.target.value)}
-                    className="mt-2 w-full max-w-md rounded-lg border-0 text-base font-medium text-gray-900 px-3 py-2"
-                  >
-                    {COURT_TYPE_OPTIONS.map((o) => (
-                      <option key={o.value || 'all'} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                  {courtType && COURT_TYPE_DESCRIPTIONS[courtType] && (
-                    <p className="mt-2 text-sm text-white/85">{COURT_TYPE_DESCRIPTIONS[courtType]}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </form>
+            {/* Desktop：右側提示，手機隱藏 */}
+            <aside className="hidden lg:block lg:col-span-5 xl:col-span-6 lg:pl-2 lg:pt-2">
+              <p className="text-white/55 text-sm leading-relaxed max-w-sm">
+                揀地區、日期同打幾耐就搜；開場時間同場類型可稍後再改。結果會以聯盟各店空缺列出。
+              </p>
+              <p className="mt-4 text-pickcourt-gold/90 text-sm font-medium">
+                時長：1 小時 / 2 小時
+              </p>
+            </aside>
+          </div>
         </div>
       </div>
 

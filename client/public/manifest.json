@@ -3,14 +3,14 @@
   "name": "PickCourt | 聯盟式匹克球平台",
   "icons": [
     {
-      "src": "pickcourt_logo.jpg",
+      "src": "logo192.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png"
     },
     {
-      "src": "pickcourt_logo.jpg",
+      "src": "logo512.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png"
     }
   ],
   "start_url": ".",
