@@ -31,6 +31,7 @@ type SearchResult = {
     slug: string;
     address: string;
     district?: string | null;
+    areaLabel?: string | null;
     region?: string | null;
     tagline?: string | null;
     intro?: string | null;
@@ -798,10 +799,14 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                               <span>
                                 {item.startTime}–{item.endTime}
                               </span>
-                              {(item.store.region || item.store.district) && (
+                              {(item.store.areaLabel ||
+                                item.store.district ||
+                                item.store.region) && (
                                 <span className="inline-flex items-center gap-0.5">
                                   <MapPinIcon className="h-3 w-3" />
-                                  {item.store.region || item.store.district}
+                                  {item.store.areaLabel ||
+                                    item.store.district ||
+                                    item.store.region}
                                 </span>
                               )}
                             </p>

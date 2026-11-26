@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRightIcon, MapPinIcon } from '@heroicons/react/24/outline';
+import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import apiConfig from '../../config/api';
 import { resolveMediaUrl } from '../../utils/storeBrandUtils';
+import StoreListingMeta from './StoreListingMeta';
+import type { VenueFacilities } from '../../constants/venueFacilities';
 
 type PremiumStore = {
   id: string;
@@ -10,6 +12,10 @@ type PremiumStore = {
   slug: string;
   address: string;
   district?: string | null;
+  areaLabel?: string | null;
+  displayListPrice?: number | null;
+  displayPromoPrice?: number | null;
+  venueFacilities?: VenueFacilities | null;
   tagline?: string | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
@@ -98,10 +104,15 @@ const PickCourtPremium: React.FC = () => {
                 </div>
                 <div className="p-3">
                   <p className="font-bold text-pickcourt-navy text-sm line-clamp-1">{s.name}</p>
-                  <p className="mt-1 text-xs text-slate-500 flex items-center gap-0.5 line-clamp-1">
-                    <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
-                    {s.district || s.address}
-                  </p>
+                  <StoreListingMeta
+                    className="mt-1"
+                    areaLabel={s.areaLabel}
+                    district={s.district}
+                    displayListPrice={s.displayListPrice}
+                    displayPromoPrice={s.displayPromoPrice}
+                    venueFacilities={s.venueFacilities}
+                    chipLimit={2}
+                  />
                   {(s.premium?.headline || s.tagline) && (
                     <p className="mt-1.5 text-xs text-pickcourt-gold-dark line-clamp-2">
                       {s.premium?.headline || s.tagline}

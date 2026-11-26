@@ -23,8 +23,9 @@ import {
   ChartBarIcon,
   ArrowRightIcon,
   LinkIcon,
-  MapPinIcon,
 } from '@heroicons/react/24/outline';
+import StoreListingMeta from '../components/PickleCourt/StoreListingMeta';
+import type { VenueFacilities } from '../constants/venueFacilities';
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -90,6 +91,10 @@ type AllianceStore = {
   slug: string;
   address: string;
   district?: string | null;
+  areaLabel?: string | null;
+  displayListPrice?: number | null;
+  displayPromoPrice?: number | null;
+  venueFacilities?: VenueFacilities | null;
   courtCount: number;
   tagline?: string | null;
   logoUrl?: string | null;
@@ -202,15 +207,14 @@ const PickleCourtHome: React.FC = () => {
                       <h3 className="font-bold text-lg text-pickcourt-navy leading-snug">
                         {s.name}
                       </h3>
-                      {(s.district || s.address) && (
-                        <p className="mt-2 text-sm text-slate-600 flex items-start gap-1.5">
-                          <MapPinIcon className="h-4 w-4 shrink-0 mt-0.5 text-slate-400" />
-                          <span>
-                            {s.district ? `${s.district} · ` : ''}
-                            {s.address}
-                          </span>
-                        </p>
-                      )}
+                      <StoreListingMeta
+                        className="mt-2"
+                        areaLabel={s.areaLabel}
+                        district={s.district}
+                        displayListPrice={s.displayListPrice}
+                        displayPromoPrice={s.displayPromoPrice}
+                        venueFacilities={s.venueFacilities}
+                      />
                       {s.tagline && (
                         <p className="mt-1.5 text-sm text-pickcourt-gold-dark">{s.tagline}</p>
                       )}

@@ -198,6 +198,37 @@ router.put('/:id', [auth, adminAuth], async (req, res) => {
       }
       update.district = update.district || null;
     }
+    if (update.areaLabel !== undefined) {
+      update.areaLabel = String(update.areaLabel || '').trim().slice(0, 60);
+    }
+    if (update.displayListPrice !== undefined) {
+      const n = update.displayListPrice;
+      update.displayListPrice =
+        n === '' || n == null || Number.isNaN(Number(n)) ? null : Math.max(0, Number(n));
+    }
+    if (update.displayPromoPrice !== undefined) {
+      const n = update.displayPromoPrice;
+      update.displayPromoPrice =
+        n === '' || n == null || Number.isNaN(Number(n)) ? null : Math.max(0, Number(n));
+    }
+    if (update.venueFacilities && typeof update.venueFacilities === 'object') {
+      const { sanitizeFeatureTags } = require('../constants/venueFeatureTags');
+      update.venueFacilities = {
+        ...update.venueFacilities,
+        featureTags: sanitizeFeatureTags(update.venueFacilities.featureTags),
+        parkingMapUrl: String(update.venueFacilities.parkingMapUrl || '').trim().slice(0, 500),
+        parkingMapLabel: String(update.venueFacilities.parkingMapLabel || '').trim().slice(0, 80),
+      };
+    }
+    if (update.branding && typeof update.branding === 'object' && update.branding.galleryImages !== undefined) {
+      const imgs = Array.isArray(update.branding.galleryImages)
+        ? update.branding.galleryImages
+            .map((u) => String(u || '').trim())
+            .filter(Boolean)
+            .slice(0, 12)
+        : [];
+      update.branding = { ...update.branding, galleryImages: imgs };
+    }
     if (update.allianceEnabled === true || (update.allianceEnabled === undefined && existing.allianceEnabled)) {
       const merged = { ...existing.toObject(), ...update };
       if (Object.keys(unset).length) {
@@ -342,6 +373,98 @@ router.post('/:id/upload-banner', [
   }
 });
 
+// @route   POST /api/stores/:id/upload-gallery
+// @desc    上傳店鋪公開頁圖片列表（追加一張，最多 12）
+// @access  Private (Admin／店鋪 admin)
+router.post('/:id/upload-gallery', [
+  auth,
+  adminAuth,
+  storeBannerUpload.single('gallery'),
+  processStoreBanner,
+], async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: '請選擇要上傳的圖片' });
+    }
+
+    const store = await Store.findById(req.params.id);
+    if (!store) {
+      await deleteFile(req.file.path);
+      return res.status(404).json({ message: '店鋪不存在' });
+    }
+    if (!canAccessStore(req.tenantAccess, store._id)) {
+      await deleteFile(req.file.path);
+      return res.status(403).json({ message: '無權限編輯此店鋪' });
+    }
+
+    if (!store.branding) store.branding = {};
+    const list = Array.isArray(store.branding.galleryImages)
+      ? [...store.branding.galleryImages]
+      : [];
+    if (list.length >= 12) {
+      await deleteFile(req.file.path);
+      return res.status(400).json({ message: '圖片列表最多 12 張' });
+    }
+
+    const imageUrl = `/uploads/stores/${req.file.filename}`;
+    list.push(imageUrl);
+    store.branding.galleryImages = list;
+    await store.save();
+
+    res.json({
+      message: '圖片已加入列表',
+      imageUrl,
+      galleryImages: list,
+      store,
+    });
+  } catch (error) {
+    console.error('上傳店鋪 Gallery 錯誤:', error);
+    if (req.file) {
+      await deleteFile(req.file.path);
+    }
+    res.status(500).json({ message: '服務器錯誤，請稍後再試' });
+  }
+});
+
+// @route   DELETE /api/stores/:id/gallery
+// @desc    從圖片列表移除一張（body: { imageUrl }）
+// @access  Private (Admin／店鋪 admin)
+router.delete('/:id/gallery', [auth, adminAuth], async (req, res) => {
+  try {
+    const imageUrl = String(req.body?.imageUrl || req.query?.imageUrl || '').trim();
+    if (!imageUrl) {
+      return res.status(400).json({ message: '請提供 imageUrl' });
+    }
+
+    const store = await Store.findById(req.params.id);
+    if (!store) return res.status(404).json({ message: '店鋪不存在' });
+    if (!canAccessStore(req.tenantAccess, store._id)) {
+      return res.status(403).json({ message: '無權限編輯此店鋪' });
+    }
+
+    if (!store.branding) store.branding = {};
+    const list = Array.isArray(store.branding.galleryImages)
+      ? store.branding.galleryImages.filter((u) => u !== imageUrl)
+      : [];
+    store.branding.galleryImages = list;
+    await store.save();
+
+    if (imageUrl.startsWith('/uploads/stores/')) {
+      const filePath = path.join(__dirname, '../..', imageUrl);
+      await deleteFile(filePath);
+    }
+
+    res.json({
+      message: '已移除圖片',
+      galleryImages: list,
+      store,
+    });
+  } catch (error) {
+    console.error('移除店鋪 Gallery 錯誤:', error);
+    res.status(500).json({ message: '服務器錯誤，請稍後再試' });
+  }
+});
+
 // @route   GET /api/stores/login-brand-by-host
 // @desc    依自訂域名取得登入頁白標（admin / consumer domain）
 // @access  Public
@@ -417,7 +540,9 @@ router.get('/by-slug/:slug', async (req, res) => {
     const filter = { slug };
     if (!forLogin) filter.isActive = true;
     const store = await Store.findOne(filter)
-      .select('name slug address phone district allianceEnabled branding operatingHours sortOrder enableHikAccess enableRecharge enableVipDiscount enableSoloAddon isChainStore bookingPolicies platformFeePercent playerReviews');
+      .select(
+        'name slug address phone district areaLabel displayListPrice displayPromoPrice allianceEnabled branding operatingHours sortOrder enableHikAccess enableRecharge enableVipDiscount enableSoloAddon isChainStore bookingPolicies platformFeePercent playerReviews venueFacilities'
+      );
     if (!store) {
       return res.status(404).json({ message: '店鋪不存在' });
     }

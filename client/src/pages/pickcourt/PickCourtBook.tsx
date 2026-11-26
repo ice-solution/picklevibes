@@ -8,6 +8,7 @@ import SEO from '../../components/SEO/SEO';
 import { COURT_TYPE_BADGE_LABEL } from '../../constants/hkDistricts';
 import { suggestCourtSlug } from '../../constants/courtSlug';
 import { PICKCOURT_HOME } from '../../utils/pickcourtRoutes';
+import { storeAreaDisplay } from '../../constants/venueFeatureTags';
 
 type AllianceStore = {
   id: string;
@@ -15,6 +16,7 @@ type AllianceStore = {
   slug: string;
   address: string;
   district?: string | null;
+  areaLabel?: string | null;
   logoUrl?: string | null;
 };
 
@@ -274,16 +276,17 @@ const PickCourtBook: React.FC = () => {
                 <div className="px-4 py-3 border-b border-gray-100 flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-bold text-lg text-pickcourt-navy">{selectedStore.name}</h2>
-                    <p className="text-sm text-gray-500 flex items-center gap-1 mt-0.5">
-                      <MapPinIcon className="h-4 w-4" />
-                      {selectedStore.district ? `${selectedStore.district} · ` : ''}
-                      {selectedStore.address}
-                    </p>
+                    {storeAreaDisplay(selectedStore) ? (
+                      <p className="text-sm text-gray-500 flex items-center gap-1 mt-0.5">
+                        <MapPinIcon className="h-4 w-4" />
+                        {storeAreaDisplay(selectedStore)}
+                      </p>
+                    ) : null}
                     <Link
                       to={`/store/${selectedStore.slug}`}
                       className="text-xs text-[#0062E3] hover:underline mt-1 inline-block"
                     >
-                      場地詳情
+                      場地詳情（含詳細地址）
                     </Link>
                   </div>
                   <div className="flex flex-wrap gap-2 items-center">

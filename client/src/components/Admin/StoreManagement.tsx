@@ -14,6 +14,12 @@ import {
 import StoreTuyaZonesModal from './StoreTuyaZonesModal';
 import StoreLogoField from './StoreLogoField';
 import StoreBannerField from './StoreBannerField';
+import VenueFacilitiesEditor, {
+  emptyVenueFacilitiesForm,
+  venueFacilitiesFormFromStore,
+  venueFacilitiesPayload,
+  type VenueFacilitiesFormState,
+} from './VenueFacilitiesEditor';
 
 interface Store {
   _id: string;
@@ -75,6 +81,19 @@ interface Store {
     badge?: string;
     headline?: string;
   };
+  areaLabel?: string;
+  displayListPrice?: number | null;
+  displayPromoPrice?: number | null;
+  venueFacilities?: {
+    hasBathroom?: '' | 'yes' | 'no';
+    hasChangingRoom?: '' | 'yes' | 'no';
+    ceilingHeightMeters?: number | null;
+    ceilingHeightLabel?: string;
+    featureTags?: string[];
+    parkingMapUrl?: string;
+    parkingMapLabel?: string;
+    extras?: Array<{ label?: string; category?: string; highlight?: boolean }>;
+  };
 }
 
 type SubscriptionPlan = 'starter' | 'pro' | 'enterprise';
@@ -133,6 +152,10 @@ interface StoreForm {
   premiumSortOrder: number;
   premiumBadge: string;
   premiumHeadline: string;
+  areaLabel: string;
+  displayListPrice: string;
+  displayPromoPrice: string;
+  venueFacilities: VenueFacilitiesFormState;
 }
 
 const emptyForm: StoreForm = {
@@ -187,6 +210,10 @@ const emptyForm: StoreForm = {
   premiumEnabled: false,
   premiumUntil: '',
   premiumSortOrder: 0,
+  areaLabel: '',
+  displayListPrice: '',
+  displayPromoPrice: '',
+  venueFacilities: emptyVenueFacilitiesForm(),
   premiumBadge: '廣告',
   premiumHeadline: '',
 };
@@ -283,6 +310,16 @@ const StoreManagement: React.FC = () => {
       premiumSortOrder: Number(s.premiumListing?.sortOrder) || 0,
       premiumBadge: s.premiumListing?.badge || '廣告',
       premiumHeadline: s.premiumListing?.headline || '',
+      areaLabel: s.areaLabel || '',
+      displayListPrice:
+        s.displayListPrice != null && Number.isFinite(Number(s.displayListPrice))
+          ? String(s.displayListPrice)
+          : '',
+      displayPromoPrice:
+        s.displayPromoPrice != null && Number.isFinite(Number(s.displayPromoPrice))
+          ? String(s.displayPromoPrice)
+          : '',
+      venueFacilities: venueFacilitiesFormFromStore(s.venueFacilities),
     });
     setShowForm(true);
   };
@@ -300,7 +337,7 @@ const StoreManagement: React.FC = () => {
         isActive: form.isActive,
         enableHikAccess: form.enableHikAccess,
         enableRecharge: form.enableRecharge,
-        enableVipDiscount: form.enableVipDiscount,
+        enableVipDiscount: false,
         enableSoloAddon: form.enableSoloAddon,
         isChainStore: form.isChainStore,
         platformFeePercent: Number(form.platformFeePercent) || 0,
@@ -339,6 +376,16 @@ const StoreManagement: React.FC = () => {
           bannerUrl: form.brandingBannerUrl.trim(),
           primaryColor: form.brandingPrimaryColor.trim(),
         },
+        areaLabel: form.areaLabel.trim(),
+        displayListPrice:
+          form.displayListPrice.trim() === '' || Number.isNaN(Number(form.displayListPrice))
+            ? null
+            : Number(form.displayListPrice),
+        displayPromoPrice:
+          form.displayPromoPrice.trim() === '' || Number.isNaN(Number(form.displayPromoPrice))
+            ? null
+            : Number(form.displayPromoPrice),
+        venueFacilities: venueFacilitiesPayload(form.venueFacilities),
         ...(isPlatformAdmin
           ? {
               premiumListing: {
@@ -512,6 +559,31 @@ const StoreManagement: React.FC = () => {
                 </select>
                 <p className="mt-1 text-xs text-gray-500">用於 PickCourt 聯盟地區搜尋</p>
               </div>
+              <input
+                className="w-full border rounded-md px-3 py-2"
+                placeholder="大概位置（列表用，例：觀塘工廈帶）"
+                maxLength={60}
+                value={form.areaLabel}
+                onChange={(e) => setForm({ ...form, areaLabel: e.target.value })}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  className="w-full border rounded-md px-3 py-2"
+                  placeholder="正價 HK$/小時起"
+                  value={form.displayListPrice}
+                  onChange={(e) => setForm({ ...form, displayListPrice: e.target.value })}
+                />
+                <input
+                  type="number"
+                  min={0}
+                  className="w-full border rounded-md px-3 py-2"
+                  placeholder="優惠價 HK$/小時起"
+                  value={form.displayPromoPrice}
+                  onChange={(e) => setForm({ ...form, displayPromoPrice: e.target.value })}
+                />
+              </div>
               <input className="w-full border rounded-md px-3 py-2" placeholder="電話" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
@@ -531,13 +603,14 @@ const StoreManagement: React.FC = () => {
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
-                  checked={form.enableVipDiscount}
-                  onChange={(e) => setForm({ ...form, enableVipDiscount: e.target.checked })}
+                  checked={false}
+                  disabled
+                  readOnly
                 />
-                開放 VIP 8 折（非連鎖店）
+                VIP 8 折（已停用）
               </label>
               <p className="text-xs text-gray-500 -mt-1">
-                預設關閉：一律用店鋪牌價。連鎖店價目已當 VIP 價，即使勾選亦唔會再 8 折／唔顯示 VIP 提示。
+                PickCourt 結帳已全面停用 VIP 8 折。請喺「編輯時段價格」自填正價／優惠價（唔填優惠＝收正價）。
               </p>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -828,6 +901,12 @@ const StoreManagement: React.FC = () => {
                 value={form.brandingIntro}
                 onChange={(e) => setForm({ ...form, brandingIntro: e.target.value })}
               />
+              <div className="border border-gray-200 rounded-lg p-3 bg-slate-50">
+                <VenueFacilitiesEditor
+                  value={form.venueFacilities}
+                  onChange={(venueFacilities) => setForm({ ...form, venueFacilities })}
+                />
+              </div>
               {editing && (
                 <StoreBannerField
                   storeId={editing._id}

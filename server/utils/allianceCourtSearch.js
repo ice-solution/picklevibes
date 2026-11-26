@@ -128,6 +128,15 @@ function serializeStore(store, court = null) {
     slug: store.slug,
     address: store.address,
     district: store.district || null,
+    areaLabel: String(store.areaLabel || '').trim() || null,
+    displayListPrice:
+      store.displayListPrice != null && Number.isFinite(Number(store.displayListPrice))
+        ? Number(store.displayListPrice)
+        : null,
+    displayPromoPrice:
+      store.displayPromoPrice != null && Number.isFinite(Number(store.displayPromoPrice))
+        ? Number(store.displayPromoPrice)
+        : null,
     region: regionOfDistrict(store.district),
     allianceEnabled: Boolean(store.allianceEnabled),
     logoUrl: b.logoUrl || null,
@@ -136,6 +145,7 @@ function serializeStore(store, court = null) {
     intro: b.intro || null,
     coverImage,
     amenities,
+    venueFacilities: store.venueFacilities || null,
     policySnippet: policies.importantRemindersLines[0] || policies.cancellationLines[0] || null,
     platformFeePercent: Number(store.platformFeePercent) || 0,
     enableVipDiscount: store.enableVipDiscount === true && !store.isChainStore,

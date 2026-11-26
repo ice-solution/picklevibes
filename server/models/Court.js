@@ -64,7 +64,10 @@ const courtSchema = new mongoose.Schema({
     timeSlots: [{
       startTime: { type: String, required: true }, // 例如: "00:00", "06:00", "18:00"
       endTime: { type: String, required: true },   // 例如: "06:00", "18:00", "24:00"
-      price: { type: Number, required: true },     // 該時段的價格
+      /** 正價（積分／小時） */
+      price: { type: Number, required: true },
+      /** 優惠價；唔填／null 則結帳用正價 */
+      promoPrice: { type: Number, min: 0, default: null },
       name: { type: String, required: true }       // 時段名稱，例如: "深夜時段", "早鳥時段", "高峰時段"
     }],
     // 舊的價格結構（用於兼容）
@@ -246,8 +249,10 @@ courtSchema.methods.calculateRangePrice = function (startTime, endTime, date = n
   return total;
 };
 
-// 根據時間獲取價格
+// 根據時間獲取價格（實收：有優惠價用優惠，否則正價）
 courtSchema.methods.getPriceForTime = function(startTime, date = null) {
+  const { effectiveSlotPrice } = require('../utils/courtPricing');
+
   // 如果沒有設置價格時段，使用舊的 peakHour/offPeak 結構
   if (!this.pricing.timeSlots || this.pricing.timeSlots.length === 0) {
     if (this.pricing.peakHour && this.pricing.offPeak) {
@@ -263,19 +268,18 @@ courtSchema.methods.getPriceForTime = function(startTime, date = null) {
   
   // 週末/紅日判定：Holiday 會被視為 weekend，但紅日需使用「紅日」價格（若有配置）
   const isWeekend = date ? this.isWeekend(date) : false;
-  const weekendType = date ? weekendService.getWeekendType(date) : 'weekday';
   const hour = parseInt(startTime.split(':')[0]);
 
   // 週末／公眾假期：只在有「紅日」slot 時用紅日價；否則按一般時段價（唔再強制 fallback 繁忙時間）
   if (isWeekend && hour >= 8 && hour < 24) {
     const holidaySlot = this.pricing.timeSlots.find((slot) => slot.name === '紅日');
-    if (holidaySlot) return holidaySlot.price;
+    if (holidaySlot) return effectiveSlotPrice(holidaySlot);
   }
 
   // 找到匹配的時段（含跨日貓頭鷹 23:00–07:00）
   for (const timeSlot of this.pricing.timeSlots) {
     if (isStartTimeInPricingSlot(startTime, timeSlot)) {
-      return timeSlot.price;
+      return effectiveSlotPrice(timeSlot);
     }
   }
   

@@ -32,6 +32,20 @@ export type StoreProfile = {
     logoUrl?: string;
     bannerUrl?: string;
     primaryColor?: string;
+    galleryImages?: string[];
+  };
+  areaLabel?: string;
+  displayListPrice?: number | null;
+  displayPromoPrice?: number | null;
+  venueFacilities?: {
+    hasBathroom?: '' | 'yes' | 'no';
+    hasChangingRoom?: '' | 'yes' | 'no';
+    ceilingHeightMeters?: number | null;
+    ceilingHeightLabel?: string;
+    featureTags?: string[];
+    parkingMapUrl?: string;
+    parkingMapLabel?: string;
+    extras?: Array<{ label?: string; category?: string; highlight?: boolean }>;
   };
 };
 

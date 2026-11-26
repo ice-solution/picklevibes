@@ -69,11 +69,12 @@ function buildCancellationPolicyText(lines) {
   ].join('\n');
 }
 
-/** 連鎖店價已係 VIP 價；未開 enableVipDiscount 嘅店唔套 8 折 */
-function storeAppliesVipDiscount(store) {
-  if (!store) return false;
-  if (store.isChainStore) return false;
-  return store.enableVipDiscount === true;
+/**
+ * PickCourt：結帳全面停用 VIP 8 折。
+ * 價錢改由店鋪自填正價／優惠價（冇填優惠＝收正價）。
+ */
+function storeAppliesVipDiscount(_store) {
+  return false;
 }
 
 module.exports = {

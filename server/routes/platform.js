@@ -20,7 +20,7 @@ const { typeCountsForCourts, effectiveCourtSlug } = require('../utils/courtSlug'
 const router = express.Router();
 
 const allianceStoreSelect =
-  'name slug address district phone sortOrder allianceEnabled adminDomain consumerDomain subscriptionPlan branding enableRecharge enableVipDiscount enableSoloAddon bookingPolicies platformFeePercent playerReviews isChainStore premiumListing';
+  'name slug address district phone areaLabel displayListPrice displayPromoPrice sortOrder allianceEnabled adminDomain consumerDomain subscriptionPlan branding enableRecharge enableVipDiscount enableSoloAddon bookingPolicies platformFeePercent playerReviews isChainStore premiumListing venueFacilities';
 
 function serializePremiumListing(store) {
   const p = store.premiumListing || {};
@@ -76,6 +76,34 @@ function serializePlayerReviews(store) {
   };
 }
 
+function serializeVenueFacilities(store) {
+  const { sanitizeFeatureTags } = require('../constants/venueFeatureTags');
+  const vf = store.venueFacilities || {};
+  const extras = Array.isArray(vf.extras)
+    ? vf.extras
+        .filter((e) => e && String(e.label || '').trim())
+        .map((e) => ({
+          label: String(e.label).trim(),
+          category: String(e.category || '').trim(),
+          highlight: e.highlight === true,
+        }))
+    : [];
+  return {
+    hasBathroom: vf.hasBathroom === 'yes' || vf.hasBathroom === 'no' ? vf.hasBathroom : '',
+    hasChangingRoom:
+      vf.hasChangingRoom === 'yes' || vf.hasChangingRoom === 'no' ? vf.hasChangingRoom : '',
+    ceilingHeightMeters:
+      vf.ceilingHeightMeters != null && Number.isFinite(Number(vf.ceilingHeightMeters))
+        ? Number(vf.ceilingHeightMeters)
+        : null,
+    ceilingHeightLabel: String(vf.ceilingHeightLabel || '').trim() || '',
+    featureTags: sanitizeFeatureTags(vf.featureTags),
+    parkingMapUrl: String(vf.parkingMapUrl || '').trim() || '',
+    parkingMapLabel: String(vf.parkingMapLabel || '').trim() || '',
+    extras,
+  };
+}
+
 function serializeAllianceStore(store) {
   const b = store.branding || {};
   return {
@@ -87,9 +115,22 @@ function serializeAllianceStore(store) {
     phone: store.phone,
     logoUrl: b.logoUrl || null,
     bannerUrl: b.bannerUrl || null,
+    galleryImages: Array.isArray(b.galleryImages)
+      ? b.galleryImages.map((u) => String(u || '').trim()).filter(Boolean).slice(0, 12)
+      : [],
     tagline: b.tagline || null,
     intro: b.intro || null,
     primaryColor: b.primaryColor || null,
+    /** 列表用大概範圍；詳情先出 address */
+    areaLabel: String(store.areaLabel || '').trim() || null,
+    displayListPrice:
+      store.displayListPrice != null && Number.isFinite(Number(store.displayListPrice))
+        ? Number(store.displayListPrice)
+        : null,
+    displayPromoPrice:
+      store.displayPromoPrice != null && Number.isFinite(Number(store.displayPromoPrice))
+        ? Number(store.displayPromoPrice)
+        : null,
     subscriptionPlan: store.subscriptionPlan || 'starter',
     enableRecharge: store.enableRecharge !== false,
     enableVipDiscount: store.enableVipDiscount === true && !store.isChainStore,
@@ -98,6 +139,7 @@ function serializeAllianceStore(store) {
     bookingPolicies: store.bookingPolicies || null,
     playerReviews: serializePlayerReviews(store),
     premium: serializePremiumListing(store),
+    venueFacilities: serializeVenueFacilities(store),
   };
 }
 
@@ -194,7 +236,7 @@ router.get('/stores/:storeSlug', async (req, res) => {
       type: { $ne: 'full_venue' },
     })
       .sort({ number: 1 })
-      .select('name slug number type capacity description images operatingHours')
+      .select('name slug number type capacity description images operatingHours pricing')
       .lean();
 
     const courtTypeCounts = typeCountsForCourts(courts);
@@ -228,6 +270,13 @@ router.get('/stores/:storeSlug', async (req, res) => {
           images: Array.isArray(c.images) ? c.images : [],
           amenities: Array.isArray(c.amenities) ? c.amenities : [],
           operatingHours: c.operatingHours || null,
+          pricing: c.pricing
+            ? {
+                timeSlots: Array.isArray(c.pricing.timeSlots) ? c.pricing.timeSlots : [],
+                peakHour: c.pricing.peakHour,
+                offPeak: c.pricing.offPeak,
+              }
+            : null,
         })),
         gameHalls: gameHalls.map((h) => ({
           id: String(h._id),

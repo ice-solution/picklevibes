@@ -44,12 +44,13 @@ export function resolveStoreBookingPolicies(policies?: StoreBookingPoliciesInput
   };
 }
 
-/** 連鎖店價已係 VIP 價；未開 enableVipDiscount 唔套 8 折、唔顯示 VIP 提示 */
-export function storeAppliesVipDiscount(store?: {
+/**
+ * PickCourt：結帳全面停用 VIP 8 折（唔再睇店鋪開關）。
+ * 價錢改由時段正價／優惠價（唔填優惠＝收正價）。
+ */
+export function storeAppliesVipDiscount(_store?: {
   isChainStore?: boolean;
   enableVipDiscount?: boolean;
 } | null): boolean {
-  if (!store) return false;
-  if (store.isChainStore) return false;
-  return store.enableVipDiscount === true;
+  return false;
 }

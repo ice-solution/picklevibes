@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { HK_DISTRICTS } = require('../utils/hkDistricts');
+const { VENUE_FEATURE_TAG_IDS } = require('../constants/venueFeatureTags');
 
 const dayHoursSchema = {
   start: { type: String, default: '08:00' },
@@ -104,6 +105,101 @@ const storeSchema = new mongoose.Schema({
     /** 公開頁 /:slug hero banner */
     bannerUrl: { type: String, trim: true, default: '' },
     primaryColor: { type: String, trim: true, default: '' },
+    /** 公開頁 Banner 下方圖片列表（最多 12 張） */
+    galleryImages: {
+      type: [{ type: String, trim: true }],
+      default: [],
+      validate: {
+        validator(arr) {
+          return !arr || arr.length <= 12;
+        },
+        message: '圖片列表最多 12 張',
+      },
+    },
+  },
+  /**
+   * 公開列表用「大概位置」（唔出門牌；詳情頁先顯示 address）
+   */
+  areaLabel: {
+    type: String,
+    trim: true,
+    maxlength: [60, '大概位置不能超過60個字符'],
+    default: '',
+  },
+  /** 店主手填展示價（HK$／小時起）；非即時格價 */
+  displayListPrice: {
+    type: Number,
+    min: 0,
+    default: null,
+  },
+  displayPromoPrice: {
+    type: Number,
+    min: 0,
+    default: null,
+  },
+  /**
+   * 公開場地設施（Trip.com 式圖示清單 + 固定特色標籤）
+   * 三大重點：浴室、更衣室、樓底；featureTags 為可篩選分類；extras 進階自訂。
+   */
+  venueFacilities: {
+    hasBathroom: {
+      type: String,
+      enum: ['', 'yes', 'no'],
+      default: '',
+    },
+    hasChangingRoom: {
+      type: String,
+      enum: ['', 'yes', 'no'],
+      default: '',
+    },
+    ceilingHeightMeters: {
+      type: Number,
+      min: 0,
+      max: 50,
+      default: null,
+    },
+    /** 自由文案（有則優於數字顯示，例「約 7–8 米」） */
+    ceilingHeightLabel: {
+      type: String,
+      trim: true,
+      maxlength: [40, '樓底說明不能超過40個字符'],
+      default: '',
+    },
+    featureTags: [
+      {
+        type: String,
+        enum: VENUE_FEATURE_TAG_IDS,
+      },
+    ],
+    /** 鄰近停車場：地圖／place 連結（詳情頁可點） */
+    parkingMapUrl: {
+      type: String,
+      trim: true,
+      maxlength: [500, '停車場地圖連結過長'],
+      default: '',
+    },
+    parkingMapLabel: {
+      type: String,
+      trim: true,
+      maxlength: [80, '停車場說明不能超過80個字符'],
+      default: '',
+    },
+    extras: [
+      {
+        label: {
+          type: String,
+          trim: true,
+          maxlength: [40, '設施名稱不能超過40個字符'],
+        },
+        category: {
+          type: String,
+          trim: true,
+          maxlength: [40, '分類名稱不能超過40個字符'],
+          default: '',
+        },
+        highlight: { type: Boolean, default: false },
+      },
+    ],
   },
   enableHikAccess: {
     type: Boolean,
@@ -115,8 +211,8 @@ const storeSchema = new mongoose.Schema({
     default: true,
   },
   /**
-   * 是否套用平台 VIP 8 折（預設關）。
-   * 注意：連鎖店（isChainStore）價目已係 VIP 價，永遠唔再套 8 折／唔顯示 VIP 提示。
+   * @deprecated PickCourt 結帳已全面停用 VIP 8 折；此旗標保留相容，唔再生效。
+   * 價錢改由時段正價／優惠價（唔填優惠＝收正價）。
    */
   enableVipDiscount: {
     type: Boolean,

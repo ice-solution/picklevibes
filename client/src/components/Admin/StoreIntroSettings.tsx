@@ -10,6 +10,13 @@ import {
   DEFAULT_IMPORTANT_REMINDERS_LINES,
   DEFAULT_USAGE_NOTICE,
 } from '../../utils/storeBookingPolicies';
+import VenueFacilitiesEditor, {
+  emptyVenueFacilitiesForm,
+  venueFacilitiesFormFromStore,
+  venueFacilitiesPayload,
+  type VenueFacilitiesFormState,
+} from './VenueFacilitiesEditor';
+import StoreGalleryField from './StoreGalleryField';
 
 const DEFAULT_REVIEW_CATEGORIES = [
   { key: 'court', label: '場地質素', score: '' as string | number },
@@ -30,11 +37,15 @@ const StoreIntroSettings: React.FC = () => {
     phone: '',
     address: '',
     district: '',
+    areaLabel: '',
+    displayListPrice: '',
+    displayPromoPrice: '',
     brandingDisplayName: '',
     brandingTagline: '',
     brandingIntro: '',
     brandingLogoUrl: '',
     brandingBannerUrl: '',
+    brandingGalleryImages: [] as string[],
     brandingPrimaryColor: '',
     cancellationText: '',
     importantRemindersText: '',
@@ -43,6 +54,7 @@ const StoreIntroSettings: React.FC = () => {
     reviewOverallLabel: '',
     reviewSummaryText: '',
     reviewCategories: DEFAULT_REVIEW_CATEGORIES,
+    venueFacilities: emptyVenueFacilitiesForm() as VenueFacilitiesFormState,
   });
 
   useEffect(() => {
@@ -53,6 +65,7 @@ const StoreIntroSettings: React.FC = () => {
         ...prev,
         brandingLogoUrl: store.branding?.logoUrl || prev.brandingLogoUrl,
         brandingBannerUrl: store.branding?.bannerUrl || prev.brandingBannerUrl,
+        brandingGalleryImages: store.branding?.galleryImages || prev.brandingGalleryImages,
       }));
       return;
     }
@@ -70,11 +83,23 @@ const StoreIntroSettings: React.FC = () => {
       phone: store.phone || '',
       address: store.address || '',
       district: store.district || '',
+      areaLabel: store.areaLabel || '',
+      displayListPrice:
+        store.displayListPrice != null && Number.isFinite(Number(store.displayListPrice))
+          ? String(store.displayListPrice)
+          : '',
+      displayPromoPrice:
+        store.displayPromoPrice != null && Number.isFinite(Number(store.displayPromoPrice))
+          ? String(store.displayPromoPrice)
+          : '',
       brandingDisplayName: store.branding?.displayName || '',
       brandingTagline: store.branding?.tagline || '',
       brandingIntro: store.branding?.intro || '',
       brandingLogoUrl: store.branding?.logoUrl || '',
       brandingBannerUrl: store.branding?.bannerUrl || '',
+      brandingGalleryImages: Array.isArray(store.branding?.galleryImages)
+        ? store.branding!.galleryImages!
+        : [],
       brandingPrimaryColor: store.branding?.primaryColor || '',
       cancellationText:
         store.bookingPolicies?.cancellationText || DEFAULT_CANCELLATION_LINES.join('\n'),
@@ -87,6 +112,7 @@ const StoreIntroSettings: React.FC = () => {
       reviewOverallLabel: store.playerReviews?.overallLabel || '',
       reviewSummaryText: store.playerReviews?.summaryText || '',
       reviewCategories,
+      venueFacilities: venueFacilitiesFormFromStore(store.venueFacilities),
     });
   }, [store]);
 
@@ -104,17 +130,27 @@ const StoreIntroSettings: React.FC = () => {
         .filter((c) => c.score != null && Number.isFinite(c.score));
       const overall =
         form.reviewOverallScore === '' ? null : Number(form.reviewOverallScore);
+      const listPrice =
+        form.displayListPrice.trim() === '' ? null : Number(form.displayListPrice);
+      const promoPrice =
+        form.displayPromoPrice.trim() === '' ? null : Number(form.displayPromoPrice);
       await axios.put(`/stores/${store._id}`, {
         name: form.name,
         phone: form.phone,
         address: form.address,
         district: form.district || null,
+        areaLabel: form.areaLabel.trim(),
+        displayListPrice:
+          listPrice != null && Number.isFinite(listPrice) ? listPrice : null,
+        displayPromoPrice:
+          promoPrice != null && Number.isFinite(promoPrice) ? promoPrice : null,
         branding: {
           displayName: form.brandingDisplayName.trim(),
           tagline: form.brandingTagline.trim(),
           intro: form.brandingIntro.trim(),
           logoUrl: form.brandingLogoUrl.trim(),
           bannerUrl: form.brandingBannerUrl.trim(),
+          galleryImages: form.brandingGalleryImages,
           primaryColor: form.brandingPrimaryColor.trim(),
         },
         bookingPolicies: {
@@ -130,6 +166,7 @@ const StoreIntroSettings: React.FC = () => {
           categorySummaries: store.playerReviews?.categorySummaries || [],
           updatedAt: new Date().toISOString(),
         },
+        venueFacilities: venueFacilitiesPayload(form.venueFacilities),
       });
       await refresh();
       alert('已儲存');
@@ -168,9 +205,48 @@ const StoreIntroSettings: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">地址</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">詳細地址</label>
           <input className="w-full border rounded-md px-3 py-2" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required />
+          <p className="mt-1 text-xs text-gray-500">只顯示於店詳情頁；列表／搜尋卡唔會出街門牌。</p>
         </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">大概位置（公開列表用）</label>
+          <input
+            className="w-full border rounded-md px-3 py-2"
+            value={form.areaLabel}
+            onChange={(e) => setForm({ ...form, areaLabel: e.target.value })}
+            placeholder="例如：觀塘工廈帶、近牛頭角站"
+            maxLength={60}
+          />
+          <p className="mt-1 text-xs text-gray-500">留空則列表只顯示地區名稱。</p>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">正價（HK$／小時起）</label>
+            <input
+              type="number"
+              min={0}
+              className="w-full border rounded-md px-3 py-2"
+              value={form.displayListPrice}
+              onChange={(e) => setForm({ ...form, displayListPrice: e.target.value })}
+              placeholder="例如 280"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">優惠價（HK$／小時起）</label>
+            <input
+              type="number"
+              min={0}
+              className="w-full border rounded-md px-3 py-2"
+              value={form.displayPromoPrice}
+              onChange={(e) => setForm({ ...form, displayPromoPrice: e.target.value })}
+              placeholder="例如 200"
+            />
+          </div>
+        </div>
+        <p className="text-xs text-gray-500 -mt-2">
+          店卡／公開頁展示用。真正結帳價請喺「場地管理 → 編輯時段價格」填正價／優惠價（唔填優惠＝收正價）。平台已停用 VIP 8 折。
+        </p>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">電話</label>
           <input className="w-full border rounded-md px-3 py-2" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -195,10 +271,23 @@ const StoreIntroSettings: React.FC = () => {
           />
           <p className="mt-1 text-xs text-gray-500">顯示於公開店鋪頁「場地介紹」區塊</p>
         </div>
+
+        <hr />
+        <VenueFacilitiesEditor
+          value={form.venueFacilities}
+          onChange={(venueFacilities) => setForm({ ...form, venueFacilities })}
+        />
+
         <StoreBannerField
           storeId={store._id}
           bannerUrl={form.brandingBannerUrl}
           onBannerUrlChange={(url) => setForm({ ...form, brandingBannerUrl: url })}
+          onUploaded={refresh}
+        />
+        <StoreGalleryField
+          storeId={store._id}
+          galleryImages={form.brandingGalleryImages}
+          onGalleryChange={(urls) => setForm({ ...form, brandingGalleryImages: urls })}
           onUploaded={refresh}
         />
         <StoreLogoField

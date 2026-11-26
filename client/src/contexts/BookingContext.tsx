@@ -53,6 +53,7 @@ interface Court {
       startTime: string;
       endTime: string;
       price: number;
+      promoPrice?: number | null;
       name: string;
     }>;
   };

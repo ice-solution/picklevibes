@@ -7,7 +7,6 @@ import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
 import PickleCourtFooter from '../components/PickleCourt/PickleCourtFooter';
 import { resolveMediaUrl, storeBrandStyles, storePrimaryColor } from '../utils/storeBrandUtils';
 import { PICKCOURT_HOME, PICKCOURT_ACCOUNT, pickcourtHomeHash } from '../utils/pickcourtRoutes';
-import { suggestCourtSlug } from '../constants/courtSlug';
 import { useStoreTenantHost } from '../contexts/StoreTenantHostContext';
 import {
   MapPinIcon,
@@ -15,8 +14,13 @@ import {
   CalendarDaysIcon,
   ArrowRightIcon,
   TrophyIcon,
-  UserGroupIcon,
 } from '@heroicons/react/24/outline';
+import StoreVenueFacilities from '../components/PickleCourt/StoreVenueFacilities';
+import StoreListingMeta from '../components/PickleCourt/StoreListingMeta';
+import StoreGalleryStrip from '../components/PickleCourt/StoreGalleryStrip';
+import StoreCourtOfferRows from '../components/PickleCourt/StoreCourtOfferRows';
+import { hasVenueFacilitiesToShow, type VenueFacilities } from '../constants/venueFacilities';
+import { storeAreaDisplay } from '../constants/venueFeatureTags';
 
 type StoreCourt = {
   id: string;
@@ -28,6 +32,17 @@ type StoreCourt = {
   description?: string;
   images?: Array<string | { url?: string; path?: string }>;
   operatingHours?: any;
+  pricing?: {
+    timeSlots?: Array<{
+      startTime: string;
+      endTime: string;
+      price: number;
+      promoPrice?: number | null;
+      name: string;
+    }>;
+    peakHour?: number;
+    offPeak?: number;
+  } | null;
 };
 
 type GameHall = {
@@ -46,8 +61,12 @@ type StorePublicData = {
   phone?: string;
   intro?: string;
   tagline?: string | null;
+  areaLabel?: string | null;
+  displayListPrice?: number | null;
+  displayPromoPrice?: number | null;
   logoUrl?: string | null;
   bannerUrl?: string | null;
+  galleryImages?: string[];
   primaryColor?: string | null;
   enableRecharge?: boolean;
   courtCount?: number;
@@ -65,13 +84,7 @@ type StorePublicData = {
     summaryText?: string;
     categorySummaries: Array<{ title: string; reviewCount: number; text: string }>;
   } | null;
-};
-
-const COURT_TYPE_LABEL: Record<string, string> = {
-  competition: '標準場',
-  training: '非標準場',
-  solo: '單人場',
-  dink: '發球機場',
+  venueFacilities?: VenueFacilities | null;
 };
 
 const fadeUp = {
@@ -197,13 +210,21 @@ const StorePublic: React.FC = () => {
                 <p className="mt-2 text-lg text-white/90 font-medium">{store.tagline}</p>
               )}
               <div className="mt-4 space-y-1.5 text-sm text-white/80">
-                {(store.district || store.address) && (
+                {storeAreaDisplay(store) ? (
                   <p className="flex items-start gap-2">
                     <MapPinIcon className="w-4 h-4 shrink-0 mt-0.5" />
-                    {store.district ? `${store.district} · ` : ''}
-                    {store.address}
+                    {storeAreaDisplay(store)}
                   </p>
-                )}
+                ) : null}
+                {store.address ? (
+                  <p className="flex items-start gap-2 text-white/70">
+                    <MapPinIcon className="w-4 h-4 shrink-0 mt-0.5 opacity-0" aria-hidden />
+                    <span>
+                      <span className="text-white/50">詳細地址：</span>
+                      {store.address}
+                    </span>
+                  </p>
+                ) : null}
                 {store.phone && (
                   <p className="flex items-center gap-2">
                     <PhoneIcon className="w-4 h-4 shrink-0" />
@@ -212,6 +233,17 @@ const StorePublic: React.FC = () => {
                     </a>
                   </p>
                 )}
+              </div>
+              <div className="mt-3">
+                <StoreListingMeta
+                  areaLabel={null}
+                  district={null}
+                  displayListPrice={store.displayListPrice}
+                  displayPromoPrice={store.displayPromoPrice}
+                  venueFacilities={store.venueFacilities}
+                  chipLimit={6}
+                  className="[&_p]:text-white/85 [&_span]:text-white/90 [&_li]:bg-white/15 [&_li]:text-white"
+                />
               </div>
             </div>
           </div>
@@ -251,11 +283,41 @@ const StorePublic: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-10">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8 sm:space-y-10">
+        {/* 1. 圖片列表（Banner 已在 header） */}
+        {(store.galleryImages || []).length > 0 ? (
+          <motion.div {...fadeUp}>
+            <StoreGalleryStrip images={store.galleryImages || []} storeName={store.name} />
+          </motion.div>
+        ) : null}
+
+        {/* 2. 場地列表（Trip.com 式對照欄） */}
+        {courts.length > 0 ? (
+          <motion.div {...fadeUp}>
+            <StoreCourtOfferRows
+              storeSlug={store.slug}
+              courts={courts}
+              displayListPrice={store.displayListPrice}
+              displayPromoPrice={store.displayPromoPrice}
+              primaryColor={primary}
+            />
+          </motion.div>
+        ) : null}
+
+        {/* 3. 簡單介紹 + 設施 + 政策 */}
         {store.intro ? (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4">場地介紹</h2>
             <p className="text-gray-700 leading-relaxed whitespace-pre-line">{store.intro}</p>
+          </motion.section>
+        ) : null}
+
+        {hasVenueFacilitiesToShow(store.venueFacilities) ? (
+          <motion.section
+            {...fadeUp}
+            className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8"
+          >
+            <StoreVenueFacilities venueFacilities={store.venueFacilities} />
           </motion.section>
         ) : null}
 
@@ -265,7 +327,6 @@ const StorePublic: React.FC = () => {
             (store.playerReviews.categorySummaries || []).some((b) => b.text)) && (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
             <h2 className="text-xl font-bold text-gray-900 mb-4">球員評價</h2>
-            {/* 評分數值 UI 隱藏；只顯示 Admin 文字摘要 */}
             <div className="space-y-4">
               {store.playerReviews.overallLabel && (
                 <p className="text-sm font-medium text-pickcourt-navy">{store.playerReviews.overallLabel}</p>
@@ -321,65 +382,6 @@ const StorePublic: React.FC = () => {
           </motion.section>
         )}
 
-        {courts.length > 0 && (
-          <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-4 mb-6">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">可預約場地</h2>
-                <p className="text-sm text-gray-500 mt-1">共 {courts.length} 個場地</p>
-              </div>
-              <UserGroupIcon className="w-8 h-8 text-gray-300 hidden sm:block" />
-            </div>
-            <ul className="grid sm:grid-cols-2 gap-4">
-              {courts.map((court) => (
-                <li
-                  key={court.id}
-                  className="flex flex-col rounded-xl border border-slate-200 p-4 hover:border-[var(--store-primary-border)] hover:shadow-sm transition-all"
-                  style={{ backgroundColor: 'var(--store-primary-soft)' }}
-                >
-                  {(() => {
-                    const raw = Array.isArray(court.images) ? court.images[0] : null;
-                    const imgUrl =
-                      typeof raw === 'string'
-                        ? resolveMediaUrl(raw)
-                        : resolveMediaUrl(raw?.url || raw?.path || '');
-                    return imgUrl ? (
-                      <img
-                        src={imgUrl}
-                        alt={court.name}
-                        className="w-full h-36 object-cover rounded-lg mb-3"
-                      />
-                    ) : null;
-                  })()}
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-gray-900">{court.name}</p>
-                      {COURT_TYPE_LABEL[court.type] && (
-                        <span className="inline-block mt-1 text-xs font-medium px-2 py-0.5 rounded-full bg-white/80 text-gray-600">
-                          {COURT_TYPE_LABEL[court.type]}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-xs text-gray-500 shrink-0">#{court.number}</span>
-                  </div>
-                  {court.description && (
-                    <p className="mt-2 text-sm text-gray-600 line-clamp-2">{court.description}</p>
-                  )}
-                  <p className="mt-2 text-xs text-gray-500">最多 {court.capacity} 人</p>
-                  <Link
-                    to={`/booking/${store.slug}/${court.slug || suggestCourtSlug(court.type, court.number)}#date`}
-                    className="mt-4 inline-flex items-center gap-1 text-sm font-semibold hover:opacity-80"
-                    style={{ color: primary }}
-                  >
-                    選擇時段預約
-                    <ArrowRightIcon className="w-4 h-4" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </motion.section>
-        )}
-
         {gameHalls.length > 0 && (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
             <div className="flex items-center gap-3 mb-6">
@@ -408,7 +410,7 @@ const StorePublic: React.FC = () => {
           </motion.section>
         )}
 
-        {!store.intro && courts.length === 0 && (
+        {!store.intro && courts.length === 0 && (store.galleryImages || []).length === 0 && (
           <section className="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-gray-500">
             場地資訊整理中，請直接按「立即預約」查看可選時段
           </section>

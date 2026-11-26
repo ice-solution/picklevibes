@@ -334,7 +334,7 @@ module.exports = {
   storeLogoUpload,
   processStoreLogo,
 
-  // 店鋪 Banner
+  // 店鋪 Banner／Gallery（共用壓縮）
   storeBannerUpload,
   processStoreBanner,
 

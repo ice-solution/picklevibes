@@ -171,48 +171,41 @@ const CourtSelector: React.FC<CourtSelectorProps> = ({ onSelect, selectedCourt }
               {/* 價格信息 */}
               <div className="space-y-2">
                 {court.pricing.timeSlots && court.pricing.timeSlots.length > 0 ? (
-                  court.pricing.timeSlots.map((slot, idx) => (
-                    <div key={idx} className="flex items-center justify-between">
-                      <span className="text-sm text-gray-500">{slot.name}</span>
-                      <div className="flex flex-col items-end">
-                        <span className="text-sm font-bold text-primary-600">
-                          {slot.price} 積分/小時
-                        </span>
-                        {enableVipDiscount && (
-                        <span className="text-xs text-red-600 font-semibold">
-                          VIP: {Math.round(slot.price * 0.8)} 積分/小時
-                        </span>
-                        )}
+                  court.pricing.timeSlots.map((slot, idx) => {
+                    const hasPromo =
+                      slot.promoPrice != null &&
+                      Number.isFinite(Number(slot.promoPrice)) &&
+                      Number(slot.promoPrice) >= 0;
+                    const charge = hasPromo ? Number(slot.promoPrice) : slot.price;
+                    return (
+                      <div key={idx} className="flex items-center justify-between">
+                        <span className="text-sm text-gray-500">{slot.name}</span>
+                        <div className="flex flex-col items-end">
+                          <span className="text-sm font-bold text-primary-600">
+                            {charge} 積分/小時
+                          </span>
+                          {hasPromo && Number(slot.promoPrice) !== Number(slot.price) ? (
+                            <span className="text-xs text-slate-400 line-through">
+                              正價 {slot.price}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-gray-500">非繁忙時間</span>
-                      <div className="flex flex-col items-end">
-                        <span className="text-sm font-bold text-primary-600">
-                          {court.pricing.offPeak} 積分/小時
-                        </span>
-                        {enableVipDiscount && (
-                        <span className="text-xs text-red-600 font-semibold">
-                          VIP: {Math.round(court.pricing.offPeak * 0.8)} 積分/小時
-                        </span>
-                        )}
-                      </div>
+                      <span className="text-sm font-bold text-primary-600">
+                        {court.pricing.offPeak} 積分/小時
+                      </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-gray-500">繁忙時間</span>
-                      <div className="flex flex-col items-end">
-                        <span className="text-sm font-bold text-primary-600">
-                          {court.pricing.peakHour} 積分/小時
-                        </span>
-                        {enableVipDiscount && (
-                        <span className="text-xs text-red-600 font-semibold">
-                          VIP: {Math.round(court.pricing.peakHour * 0.8)} 積分/小時
-                        </span>
-                        )}
-                      </div>
+                      <span className="text-sm font-bold text-primary-600">
+                        {court.pricing.peakHour} 積分/小時
+                      </span>
                     </div>
                   </>
                 )}

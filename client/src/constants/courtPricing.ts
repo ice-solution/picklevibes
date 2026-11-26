@@ -1,8 +1,23 @@
 export interface PricingTimeSlot {
   startTime: string;
   endTime: string;
+  /** 正價（積分／小時） */
   price: number;
+  /** 優惠價；唔填則結帳用正價 */
+  promoPrice?: number | null;
   name: string;
+}
+
+/** 實收價：有填優惠用優惠，否則正價 */
+export function effectiveSlotPrice(slot: PricingTimeSlot): number {
+  const list = Number(slot.price);
+  if (!Number.isFinite(list) || list < 0) return 0;
+  if (slot.promoPrice === null || slot.promoPrice === undefined || slot.promoPrice === ('' as unknown)) {
+    return list;
+  }
+  const promo = Number(slot.promoPrice);
+  if (!Number.isFinite(promo) || promo < 0) return list;
+  return promo;
 }
 
 export const PRICING_SLOT_NAMES = ['貓頭鷹時間', '非繁忙時間', '繁忙時間', '紅日'] as const;
@@ -57,7 +72,13 @@ export function resolveTimeSlotsFromCourt(court: {
   };
 }): PricingTimeSlot[] {
   if (court.pricing?.timeSlots && court.pricing.timeSlots.length > 0) {
-    return court.pricing.timeSlots.map((s) => ({ ...s }));
+    return court.pricing.timeSlots.map((s) => ({
+      ...s,
+      promoPrice:
+        s.promoPrice != null && Number.isFinite(Number(s.promoPrice))
+          ? Number(s.promoPrice)
+          : null,
+    }));
   }
   const defaults = getDefaultSlotsForCourtType(court.type || 'competition');
   if (court.pricing?.offPeak != null || court.pricing?.peakHour != null) {

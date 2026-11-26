@@ -46,7 +46,11 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
 
   if (!isOpen || !court) return null;
 
-  const updateSlot = (index: number, field: keyof PricingTimeSlot, value: string | number) => {
+  const updateSlot = (
+    index: number,
+    field: keyof PricingTimeSlot,
+    value: string | number | null
+  ) => {
     setSlots((prev) =>
       prev.map((row, i) => (i === index ? { ...row, [field]: value } : row))
     );
@@ -55,7 +59,7 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
   const addSlot = () => {
     setSlots((prev) => [
       ...prev,
-      { startTime: '00:00', endTime: '24:00', price: 0, name: '非繁忙時間' },
+      { startTime: '00:00', endTime: '24:00', price: 0, promoPrice: null, name: '非繁忙時間' },
     ]);
   };
 
@@ -65,17 +69,28 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
   };
 
   const applyTemplate = () => {
-    setSlots(getDefaultSlotsForCourtType(court.type));
+    setSlots(getDefaultSlotsForCourtType(court.type).map((s) => ({ ...s, promoPrice: null })));
   };
 
   const handleSave = async () => {
     try {
       setSaving(true);
       setError(null);
-      const payload = slots.map((s) => ({
-        ...s,
-        price: Number(s.price),
-      }));
+      const payload = slots.map((s) => {
+        const promoRaw = s.promoPrice;
+        const promoFilled =
+          promoRaw !== null &&
+          promoRaw !== undefined &&
+          String(promoRaw).trim() !== '' &&
+          !Number.isNaN(Number(promoRaw));
+        return {
+          startTime: s.startTime,
+          endTime: s.endTime,
+          name: s.name,
+          price: Number(s.price),
+          promoPrice: promoFilled ? Number(promoRaw) : null,
+        };
+      });
       await axios.put(`/courts/${court._id}/pricing`, { timeSlots: payload });
       onSaved();
       onClose();
@@ -88,7 +103,7 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold text-gray-900">編輯時段價格</h3>
@@ -121,8 +136,8 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
           </div>
 
           <p className="text-xs text-gray-500 bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
-            標準場地通常為四段：貓頭鷹（00:00–07:00、23:00–24:00）、非繁忙（07:00–16:00）、繁忙（16:00–23:00）。
-            可另設「紅日」供週末／假期使用。價格單位為積分／小時。
+            每個時段填<strong>正價</strong>；<strong>優惠價</strong>可留空（留空＝結帳收正價）。
+            PickCourt 已停用 VIP 8 折。單位：積分／小時。
           </p>
 
           <div className="space-y-3">
@@ -139,7 +154,9 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
                     className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md"
                   >
                     {PRICING_SLOT_NAMES.map((n) => (
-                      <option key={n} value={n}>{n}</option>
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -163,8 +180,8 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
                     className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md"
                   />
                 </div>
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">積分／小時</label>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">正價</label>
                   <input
                     type="number"
                     min={0}
@@ -174,7 +191,26 @@ const CourtPricingModal: React.FC<CourtPricingModalProps> = ({
                     className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md"
                   />
                 </div>
-                <div className="sm:col-span-2 flex justify-end pb-0.5">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-gray-600 mb-1">優惠價</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    placeholder="可空"
+                    value={
+                      slot.promoPrice === null || slot.promoPrice === undefined
+                        ? ''
+                        : slot.promoPrice
+                    }
+                    onChange={(e) => {
+                      const v = e.target.value.trim();
+                      updateSlot(index, 'promoPrice', v === '' ? null : parseInt(v, 10) || 0);
+                    }}
+                    className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-md"
+                  />
+                </div>
+                <div className="sm:col-span-1 flex justify-end pb-0.5">
                   <button
                     type="button"
                     onClick={() => removeSlot(index)}

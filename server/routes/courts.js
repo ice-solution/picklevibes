@@ -556,7 +556,11 @@ router.put('/:id/pricing', [
   body('timeSlots.*.startTime').notEmpty().withMessage('開始時間不能為空'),
   body('timeSlots.*.endTime').notEmpty().withMessage('結束時間不能為空'),
   body('timeSlots.*.name').trim().notEmpty().withMessage('時段名稱不能為空'),
-  body('timeSlots.*.price').isFloat({ min: 0 }).withMessage('價格不能為負數'),
+  body('timeSlots.*.price').isFloat({ min: 0 }).withMessage('正價不能為負數'),
+  body('timeSlots.*.promoPrice')
+    .optional({ nullable: true })
+    .isFloat({ min: 0 })
+    .withMessage('優惠價不能為負數'),
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
