@@ -17,6 +17,8 @@ import {
 import StoreBrandLogo from '../components/StoreBrandLogo';
 import PickCourtAuthLayout from '../layouts/PickCourtAuthLayout';
 import { PICKCOURT_HOME } from '../utils/pickcourtRoutes';
+import GoogleSignInButton from '../components/Auth/GoogleSignInButton';
+import type { User } from '../contexts/AuthContext';
 
 type StoreLoginBrand = {
   name: string;
@@ -46,13 +48,24 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
   const [storeBrand, setStoreBrand] = useState<StoreLoginBrand | null>(null);
   const [storeBrandLoading, setStoreBrandLoading] = useState(false);
 
-  const { login, user, loading: authLoading } = useAuth();
+  const { login, loginWithGoogle, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { storeSlug: paramSlug } = useParams<{ storeSlug?: string }>();
   const { tenant: hostTenant, resolved: hostResolved, host: requestHost } = useStoreTenantHost();
   const redirectFrom =
     (location.state as { from?: Location } | null)?.from ?? defaultRedirect;
+
+  const finishAuth = (loggedInUser: User) => {
+    const path = getPostAuthRedirectPath(redirectFrom, loggedInUser);
+    navigate(path, {
+      replace: true,
+      state:
+        loggedInUser.needsPhone && redirectFrom
+          ? { from: redirectFrom }
+          : undefined,
+    });
+  };
 
   const storeSlug = useMemo(() => {
     if (storeContextSlug) return storeContextSlug.toLowerCase();
@@ -228,9 +241,10 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
 
   useEffect(() => {
     if (!authLoading && user) {
-      navigate(getPostAuthRedirectPath(redirectFrom, user), { replace: true });
+      finishAuth(user);
     }
-  }, [authLoading, user, redirectFrom, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user]);
 
   useEffect(() => {
     const savedEmail = localStorage.getItem('rememberedEmail');
@@ -289,7 +303,7 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
         localStorage.removeItem('rememberedEmail');
       }
 
-      navigate(getPostAuthRedirectPath(redirectFrom, loggedInUser), { replace: true });
+      finishAuth(loggedInUser);
     } catch (error: unknown) {
       const err = error as { message?: string };
       setErrors({ general: err.message || '登入失敗' });
@@ -298,15 +312,47 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
     }
   };
 
+  const handleGoogle = async (credential: string) => {
+    setIsLoading(true);
+    setErrors({});
+    try {
+      const loggedInUser = await loginWithGoogle(credential);
+      finishAuth(loggedInUser);
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      setErrors({ general: err.message || 'Google 登入失敗' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const registerState = redirectFrom ? { from: redirectFrom } : undefined;
 
   const loginForm = (
-    <form className="space-y-6" onSubmit={handleSubmit}>
+    <form className="space-y-5" onSubmit={handleSubmit}>
       {errors.general && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4">
           <p className="text-sm text-red-800">{errors.general}</p>
         </div>
       )}
+
+      <div>
+        <p className="text-sm font-medium text-pickcourt-navy mb-2">快速登入</p>
+        <GoogleSignInButton
+          onCredential={handleGoogle}
+          text="continue_with"
+          disabled={isLoading}
+        />
+      </div>
+
+      <div className="relative py-0.5">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-slate-200" />
+        </div>
+        <div className="relative flex justify-center text-xs">
+          <span className="bg-white px-2 text-slate-500">或使用電郵</span>
+        </div>
+      </div>
 
       <div>
         <label htmlFor="email" className="block text-sm font-medium text-slate-700">
@@ -388,13 +434,13 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
         <button
           type="submit"
           disabled={isLoading}
-          className={`w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold transition-colors duration-200 ${
+          className={`w-full flex justify-center py-3.5 px-4 rounded-xl text-sm font-bold tracking-wide transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-pickcourt-gold ${
             isLoading
-              ? 'bg-gray-400 text-white cursor-not-allowed'
-              : 'bg-pickcourt-gold text-pickcourt-navy-dark hover:bg-pickcourt-gold-light focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pickcourt-gold'
+              ? 'bg-slate-300 text-slate-600 cursor-not-allowed'
+              : 'bg-pickcourt-gold text-pickcourt-navy hover:bg-pickcourt-gold-light'
           }`}
         >
-          {isLoading ? '登入中...' : '登入'}
+          {isLoading ? '登入中…' : '電郵登入'}
         </button>
       </div>
     </form>
@@ -404,23 +450,28 @@ const Login: React.FC<LoginProps> = ({ storeContextSlug, defaultRedirect }) => {
     return (
       <PickCourtAuthLayout
         title="登入 PickCourt"
-        subtitle={
-          <>
-            或者{' '}
-            <Link
-              to="/register"
-              state={registerState}
-              className="font-medium text-pickcourt-navy hover:text-pickcourt-gold transition-colors duration-200"
-            >
-              創建新帳戶
-            </Link>
-          </>
+        subtitle="繼續訂場、睇預約同管理兌換券"
+        brandLine="聯盟場地即時訂場 ・ 活動報名 ・ 平台積分／兌換券"
+        secondaryAction={
+          <Link
+            to="/register"
+            state={registerState}
+            className="group flex items-center justify-between gap-3 w-full rounded-xl bg-pickcourt-navy px-5 py-4 text-white shadow-[0_10px_28px_-10px_rgba(15,31,61,0.55)] transition-transform duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-pickcourt-gold focus-visible:ring-offset-2"
+          >
+            <span className="text-left">
+              <span className="block text-sm font-bold tracking-wide text-pickcourt-gold">
+                未有帳戶？
+              </span>
+              <span className="block text-base font-semibold mt-0.5">立即註冊 →</span>
+            </span>
+            <span className="text-xs text-white/60 group-hover:text-white/80">約 1 分鐘</span>
+          </Link>
         }
       >
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         >
           {loginForm}
         </motion.div>

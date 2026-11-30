@@ -16,13 +16,10 @@ import PickCourtAllianceActivities from '../components/PickleCourt/PickCourtAlli
 import { resolveMediaUrl } from '../utils/storeBrandUtils';
 import {
   BuildingStorefrontIcon,
-  CalendarDaysIcon,
-  UserGroupIcon,
-  TicketIcon,
-  CpuChipIcon,
-  ChartBarIcon,
+  MagnifyingGlassIcon,
+  MapPinIcon,
+  InformationCircleIcon,
   ArrowRightIcon,
-  LinkIcon,
 } from '@heroicons/react/24/outline';
 import StoreListingMeta from '../components/PickleCourt/StoreListingMeta';
 import type { VenueFacilities } from '../constants/venueFacilities';
@@ -34,38 +31,32 @@ const fadeUp = {
   transition: { duration: 0.45 },
 };
 
-const venueFeatures = [
+const platformValueCards = [
   {
-    icon: CalendarDaysIcon,
-    title: '場地預約管理',
-    desc: '日曆、時段、包場與取消規則，獨立店鋪後台一站式管理。',
+    title: '球館更容易被見到',
+    desc: '上架聯盟後，球友一搜空缺就見到你嘅場館，唔使靠單店口碑慢慢傳。',
+    icon: BuildingStorefrontIcon,
+    panel: 'bg-[#dbe4f0]',
   },
   {
-    icon: UserGroupIcon,
-    title: '活動與課程',
-    desc: '恆常活動、教練課堂、報名名額——每個場地自主營運。',
+    title: '球友掌握更多資訊',
+    desc: '價錢、設施、政策同簡介集中睇，落場前心中有數，少啲來回查詢。',
+    icon: InformationCircleIcon,
+    panel: 'bg-[#f3ebd0]',
   },
   {
-    icon: TicketIcon,
-    title: '店內優惠與兌換',
-    desc: '充值優惠、兌換碼、會員折扣，按場地靈活設定。',
+    title: '立刻知道邊度有場',
+    desc: '揀地區、日期同時長，即時睇全港可訂空缺，唔使一間間問。',
+    icon: MagnifyingGlassIcon,
+    panel: 'bg-[#f0ddd4]',
   },
   {
-    icon: CpuChipIcon,
-    title: '智能場地控制',
-    desc: '燈光、設備自動化排程，預約聯動開關，減少人手。',
+    title: '了解球館內容',
+    desc: '標準場／練習場、地址與場館介紹一目了然，揀適合自己嘅地方。',
+    icon: MapPinIcon,
+    panel: 'bg-[#d8ebe0]',
   },
-  {
-    icon: ChartBarIcon,
-    title: '會計與報表',
-    desc: '收入認列、店鋪級財務報表，加盟財務清晰透明。',
-  },
-  {
-    icon: LinkIcon,
-    title: '聯盟平台上架',
-    desc: '加盟 PickCourt 後，場地自動出現在聯盟搜尋與預約平台。',
-  },
-];
+] as const;
 
 const steps = [
   {
@@ -265,31 +256,42 @@ const PickleCourtHome: React.FC = () => {
         </div>
       </section>
 
-      <details id="platform" className="group border-y border-slate-200 bg-white">
-        <summary className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 cursor-pointer list-none flex items-center justify-between gap-3 text-sm text-slate-500 hover:text-pickcourt-navy">
-          <span>場館 SaaS／平台介紹（球友可略過）</span>
-          <span className="text-xs group-open:hidden">展開</span>
-          <span className="text-xs hidden group-open:inline">收起</span>
-        </summary>
-        <div id="venues" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 space-y-2">
-          <p className="text-sm text-slate-600 leading-relaxed">
-            每間場館可獨立後台營運，並選擇上架 PickCourt 聯盟。
-          </p>
-          {venueFeatures.map((f) => (
-            <details key={f.title} className="rounded-lg border border-slate-200 bg-slate-50 group/item">
-              <summary className="cursor-pointer list-none px-3 py-2.5 text-sm font-medium text-pickcourt-navy flex items-center gap-2">
-                <f.icon className="h-4 w-4 text-pickcourt-gold shrink-0" />
-                <span className="flex-1">{f.title}</span>
-                <span className="text-xs text-slate-400 group-open/item:hidden">＋</span>
-                <span className="text-xs text-slate-400 hidden group-open/item:inline">−</span>
-              </summary>
-              <p className="px-3 pb-3 text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-2">
-                {f.desc}
-              </p>
-            </details>
-          ))}
+      <section id="platform" className="py-12 lg:py-16 bg-white border-y border-slate-200">
+        <div id="venues" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <motion.div {...fadeUp} className="mb-8 lg:mb-10 max-w-2xl">
+            <h2 className="text-2xl lg:text-3xl font-bold tracking-tight text-pickcourt-navy">
+              平台介紹
+            </h2>
+            <p className="mt-2 text-sm lg:text-base text-slate-600 leading-relaxed">
+              PickCourt 連接聯盟球館同球友：場館被見到，球友搵到位、睇到內容。
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+            {platformValueCards.map((card, i) => (
+              <motion.article
+                key={card.title}
+                {...fadeUp}
+                transition={{ delay: i * 0.06, duration: 0.4 }}
+                className={`${card.panel} rounded-2xl p-4 sm:p-5 flex flex-col`}
+              >
+                <div
+                  className="aspect-[4/3] rounded-xl bg-white/55 flex items-center justify-center mb-4"
+                  aria-hidden
+                >
+                  <card.icon className="h-14 w-14 sm:h-16 sm:w-16 text-pickcourt-navy opacity-80" />
+                </div>
+                <h3 className="text-base sm:text-lg font-bold tracking-tight text-pickcourt-navy">
+                  {card.title}
+                </h3>
+                <p className="mt-2 text-sm text-pickcourt-navy/75 leading-relaxed flex-1">
+                  {card.desc}
+                </p>
+              </motion.article>
+            ))}
+          </div>
         </div>
-      </details>
+      </section>
 
       <section id="contact" className="py-10 lg:py-12 bg-slate-100">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center">

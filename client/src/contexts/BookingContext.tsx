@@ -148,8 +148,10 @@ interface CreateBookingData {
   startTime: string;
   endTime: string;
   players: Player[];
+  totalPlayers?: number;
   specialRequests?: string;
   includeSoloCourt?: boolean;
+  redeemCodeId?: string;
 }
 
 const BookingContext = createContext<BookingContextType | undefined>(undefined);

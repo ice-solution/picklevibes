@@ -2,7 +2,14 @@ import type { Location } from 'react-router-dom';
 import type { User } from '../contexts/AuthContext';
 import { PICKCOURT_ACCOUNT } from './pickcourtRoutes';
 
-const AUTH_PATHS = new Set(['/login', '/register', '/forgot-password', '/pickcourt/login', '/picklecourt/login']);
+const AUTH_PATHS = new Set([
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/complete-phone',
+  '/pickcourt/login',
+  '/picklecourt/login',
+]);
 
 const STORE_ADMIN_PATH = /^\/store\/([^/]+)\/admin(?:\/|$)/;
 const STORE_LOGIN_PATH = /^\/store\/([^/]+)\/login$/;
@@ -75,6 +82,10 @@ export function getPostAuthRedirectPath(
   user?: User | null,
   fallback?: string
 ): string {
+  if (user?.needsPhone) {
+    return '/complete-phone';
+  }
+
   const defaultFallback = fallback ?? getDefaultHomeForUser(user);
 
   if (!from?.pathname || isAuthPath(from.pathname)) {

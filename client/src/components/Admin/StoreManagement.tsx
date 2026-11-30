@@ -14,6 +14,7 @@ import {
 import StoreTuyaZonesModal from './StoreTuyaZonesModal';
 import StoreLogoField from './StoreLogoField';
 import StoreBannerField from './StoreBannerField';
+import StoreGalleryField from './StoreGalleryField';
 import VenueFacilitiesEditor, {
   emptyVenueFacilitiesForm,
   venueFacilitiesFormFromStore,
@@ -64,6 +65,7 @@ interface Store {
     intro?: string;
     logoUrl?: string;
     bannerUrl?: string;
+    galleryImages?: string[];
     primaryColor?: string;
   };
   enableTuyaAutomation?: boolean;
@@ -139,6 +141,7 @@ interface StoreForm {
   brandingIntro: string;
   brandingLogoUrl: string;
   brandingBannerUrl: string;
+  brandingGalleryImages: string[];
   brandingPrimaryColor: string;
   enableTuyaAutomation: boolean;
   tuyaAccessKey: string;
@@ -199,6 +202,7 @@ const emptyForm: StoreForm = {
   brandingIntro: '',
   brandingLogoUrl: '',
   brandingBannerUrl: '',
+  brandingGalleryImages: [],
   brandingPrimaryColor: '',
   enableTuyaAutomation: false,
   tuyaAccessKey: '',
@@ -295,6 +299,9 @@ const StoreManagement: React.FC = () => {
       brandingIntro: s.branding?.intro || '',
       brandingLogoUrl: s.branding?.logoUrl || '',
       brandingBannerUrl: s.branding?.bannerUrl || '',
+      brandingGalleryImages: Array.isArray(s.branding?.galleryImages)
+        ? s.branding!.galleryImages!
+        : [],
       brandingPrimaryColor: s.branding?.primaryColor || '',
       enableTuyaAutomation: Boolean(s.enableTuyaAutomation),
       tuyaAccessKey: s.tuyaAccessKey || '',
@@ -374,6 +381,7 @@ const StoreManagement: React.FC = () => {
           intro: form.brandingIntro.trim(),
           logoUrl: form.brandingLogoUrl.trim(),
           bannerUrl: form.brandingBannerUrl.trim(),
+          galleryImages: form.brandingGalleryImages,
           primaryColor: form.brandingPrimaryColor.trim(),
         },
         areaLabel: form.areaLabel.trim(),
@@ -921,6 +929,15 @@ const StoreManagement: React.FC = () => {
                   value={form.brandingBannerUrl}
                   onChange={(e) => setForm({ ...form, brandingBannerUrl: e.target.value })}
                 />
+              )}
+              {editing ? (
+                <StoreGalleryField
+                  storeId={editing._id}
+                  galleryImages={form.brandingGalleryImages}
+                  onGalleryChange={(urls) => setForm({ ...form, brandingGalleryImages: urls })}
+                />
+              ) : (
+                <p className="text-xs text-gray-500">公開頁圖片列表：建立店鋪後可上傳（最多 12 張）</p>
               )}
               {editing && (
                 <StoreLogoField

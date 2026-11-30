@@ -397,7 +397,7 @@ const PickCourtBook: React.FC = () => {
                                   </td>
                                 );
                               }
-                              const bookTo = `/booking/${storeSlug}/${court.slug}/${date}?startTime=${encodeURIComponent(cell.startTime)}&duration=${duration}&courtId=${court.id}#time`;
+                              const bookTo = `/booking/${storeSlug}/${court.slug}/${date}?startTime=${encodeURIComponent(cell.startTime)}&duration=${duration}&courtId=${court.id}#confirm`;
                               return (
                                 <td key={`${court.id}-${cell.startTime}`} className="p-1">
                                   <Link

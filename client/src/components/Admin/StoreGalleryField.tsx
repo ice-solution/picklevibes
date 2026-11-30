@@ -62,9 +62,9 @@ const StoreGalleryField: React.FC<Props> = ({
 
   return (
     <div className="space-y-2">
-      <label className="block text-sm font-medium text-gray-700">公開頁圖片列表</label>
+      <label className="block text-sm font-medium text-gray-700">公開頁圖片列表（/:slug Gallery）</label>
       <p className="text-xs text-gray-500">
-        顯示於 Banner 下方、場地列表之上。最多 12 張；建議橫向場內實景。
+        顯示於 Banner 下方、場地列表之上。最多 12 張；建議橫向場內實景。按「新增圖片」上傳。
       </p>
 
       {galleryImages.length > 0 ? (

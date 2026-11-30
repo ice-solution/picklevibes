@@ -43,6 +43,8 @@ export function isValidBookingDate(date?: string): boolean {
 
 export function parseBookingSection(hash: string): BookingSection {
   const h = hash.replace(/^#/, '').toLowerCase();
+  // details 已併入 confirm（最少 action）
+  if (h === 'details') return 'confirm';
   if (BOOKING_SECTIONS.includes(h as BookingSection)) {
     return h as BookingSection;
   }
@@ -58,8 +60,21 @@ export function inferBookingSection(params: {
   hash?: string;
 }): BookingSection {
   const fromHash = params.hash ? parseBookingSection(params.hash) : null;
+  // 搜尋／深連結已帶時段：直入確認，唔停喺 date/time（舊連結 #time 亦覆蓋）
+  if (params.hasTime) {
+    if (
+      !fromHash ||
+      fromHash === 'store' ||
+      fromHash === 'court' ||
+      fromHash === 'date' ||
+      fromHash === 'time' ||
+      fromHash === 'details'
+    ) {
+      return 'confirm';
+    }
+    return fromHash;
+  }
   if (fromHash && fromHash !== 'store') return fromHash;
-  if (params.hasTime) return 'details';
   if (params.date) return 'time';
   if (params.courtSlug) return 'date';
   if (params.storeSlug) return 'court';
@@ -270,7 +285,7 @@ export function scrollToBookingSection(
 }
 
 export function sectionToProgressStep(section: BookingSection): number {
-  if (section === 'details') return 2;
-  if (section === 'confirm') return 3;
+  // 1 = 揀位；2 = 確認扣款（details 已廢，視同 confirm）
+  if (section === 'confirm' || section === 'details') return 2;
   return 1;
 }

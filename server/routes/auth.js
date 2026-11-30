@@ -15,8 +15,39 @@ const {
 } = require('../utils/platformMembershipService');
 const { loadTenantAccess, formatTenantAccessForClient } = require('../utils/tenantAccess');
 const { getEmailBrand } = require('../utils/emailBrand');
+const { OAuth2Client } = require('google-auth-library');
 
 const router = express.Router();
+
+function userNeedsPhone(user) {
+  return !String(user?.phone || '').trim();
+}
+
+function formatAuthUser(user, extras = {}) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone || '',
+    role: user.role,
+    preferences: user.preferences,
+    googleLinked: Boolean(user.googleId),
+    needsPhone: userNeedsPhone(user),
+    ...extras,
+  };
+}
+
+function signAuthToken(userId) {
+  return jwt.sign(
+    { userId },
+    process.env.JWT_SECRET || 'fallback-secret',
+    { expiresIn: '7d' }
+  );
+}
+
+function getGoogleOAuthClientId() {
+  return String(process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim();
+}
 
 const AUTH_WINDOW_MS = Number(process.env.AUTH_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000;
 const AUTH_MAX = Number(process.env.AUTH_RATE_LIMIT_MAX) || 10;
@@ -108,25 +139,14 @@ router.post('/register', authLimiter, [
     });
     const membership = await resolveMembership(user);
 
-    // 生成JWT token
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET || 'fallback-secret',
-      { expiresIn: '7d' }
-    );
+    const token = signAuthToken(user._id);
 
     res.status(201).json({
       message: '註冊成功',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        preferences: user.preferences,
+      user: formatAuthUser(user, {
         ...formatMembershipForClient(membership),
-      }
+      }),
     });
 
   } catch (error) {
@@ -163,8 +183,14 @@ router.post('/login', authLimiter, [
       });
     }
 
+    if (!user.password) {
+      return res.status(401).json({
+        message: '此帳戶請使用 Google 登入',
+      });
+    }
+
     // 檢查密碼
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    const isPasswordValid = await user.comparePassword(password);
     if (!isPasswordValid) {
       return res.status(401).json({ 
         message: '電子郵件或密碼錯誤' 
@@ -182,12 +208,7 @@ router.post('/login', authLimiter, [
     user.lastLogin = new Date();
     await user.save();
 
-    // 生成JWT token
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET || 'fallback-secret',
-      { expiresIn: '7d' }
-    );
+    const token = signAuthToken(user._id);
 
     const tenantAccess = await loadTenantAccess(user);
     const membership = await resolveMembership(user);
@@ -195,16 +216,10 @@ router.post('/login', authLimiter, [
     res.json({
       message: '登入成功',
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        preferences: user.preferences,
+      user: formatAuthUser(user, {
         ...formatTenantAccessForClient(tenantAccess),
         ...formatMembershipForClient(membership),
-      }
+      }),
     });
 
   } catch (error) {
@@ -212,6 +227,115 @@ router.post('/login', authLimiter, [
     res.status(500).json({ 
       message: '服務器錯誤' 
     });
+  }
+});
+
+// @route   POST /api/auth/google
+// @desc    以 Google ID token 登入／註冊
+// @access  Public
+router.post('/google', authLimiter, [
+  body('credential').trim().notEmpty().withMessage('缺少 Google 憑證'),
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ message: errors.array()[0].msg });
+    }
+
+    const clientId = getGoogleOAuthClientId();
+    if (!clientId) {
+      return res.status(503).json({
+        message: '尚未設定 Google 登入（GOOGLE_OAUTH_CLIENT_ID）',
+      });
+    }
+
+    const { credential } = req.body;
+    const oauthClient = new OAuth2Client(clientId);
+    let payload;
+    try {
+      const ticket = await oauthClient.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      console.error('Google token 驗證失敗:', verifyErr?.message || verifyErr);
+      return res.status(401).json({ message: 'Google 登入驗證失敗' });
+    }
+
+    if (!payload?.email || !payload.sub) {
+      return res.status(401).json({ message: '無法取得 Google 帳戶資料' });
+    }
+    if (payload.email_verified === false) {
+      return res.status(401).json({ message: '請先驗證您的 Google 電子郵件' });
+    }
+
+    const email = String(payload.email).toLowerCase().trim();
+    const googleId = String(payload.sub);
+    const displayName = String(payload.name || email.split('@')[0])
+      .trim()
+      .slice(0, 50) || '會員';
+
+    let user = await User.findOne({ googleId });
+    let isNewUser = false;
+
+    if (!user) {
+      user = await User.findOne({ email });
+      if (user) {
+        if (user.googleId && user.googleId !== googleId) {
+          return res.status(409).json({ message: '此電郵已連結其他 Google 帳戶' });
+        }
+        user.googleId = googleId;
+        if (!user.name) user.name = displayName;
+        user.lastLogin = new Date();
+        await user.save();
+      } else {
+        isNewUser = true;
+        user = new User({
+          name: displayName,
+          email,
+          googleId,
+          phone: '',
+          membershipLevel: 'vip',
+          membershipExpiry: new Date(Date.now() + VIP_PERIOD_MS),
+          lastLogin: new Date(),
+        });
+        await user.save();
+        await grantVip(user._id, {
+          expiryDate: user.membershipExpiry,
+          source: 'pickcourt',
+        });
+      }
+    } else {
+      if (!user.isActive) {
+        return res.status(401).json({ message: '帳戶已被停用' });
+      }
+      user.lastLogin = new Date();
+      await user.save();
+    }
+
+    const token = signAuthToken(user._id);
+    const tenantAccess = await loadTenantAccess(user);
+    const membership = await resolveMembership(user);
+
+    res.json({
+      message: isNewUser ? '註冊成功' : '登入成功',
+      token,
+      user: formatAuthUser(user, {
+        ...formatTenantAccessForClient(tenantAccess),
+        ...formatMembershipForClient(membership),
+      }),
+    });
+  } catch (error) {
+    console.error('Google 登入錯誤:', error);
+    if (error.code === 11000) {
+      return res.status(400).json({ message: '此帳戶資料已存在，請改用電郵登入' });
+    }
+    if (error.name === 'ValidationError') {
+      const first = Object.values(error.errors || {})[0];
+      return res.status(400).json({ message: first?.message || '帳戶資料驗證失敗' });
+    }
+    res.status(500).json({ message: '服務器錯誤' });
   }
 });
 
@@ -238,20 +362,12 @@ router.put('/profile', auth, [
     if (preferences !== undefined) user.preferences = { ...user.preferences, ...preferences };
     await user.save();
     const membership = await resolveMembership(user);
-    const userObj = user.toObject();
-    delete userObj.password;
     res.json({
-      user: {
-        id: userObj._id,
-        name: userObj.name,
-        email: userObj.email,
-        phone: userObj.phone,
-        role: userObj.role,
-        preferences: userObj.preferences,
-        lastLogin: userObj.lastLogin,
-        createdAt: userObj.createdAt,
+      user: formatAuthUser(user, {
+        lastLogin: user.lastLogin,
+        createdAt: user.createdAt,
         ...formatMembershipForClient(membership),
-      }
+      }),
     });
   } catch (error) {
     console.error('更新個人資料錯誤:', error);
@@ -269,18 +385,12 @@ router.get('/me', auth, async (req, res) => {
     const membership = await resolveMembership(user);
 
     res.json({
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        preferences: user.preferences,
+      user: formatAuthUser(user, {
         lastLogin: user.lastLogin,
         createdAt: user.createdAt,
         ...formatTenantAccessForClient(tenantAccess),
         ...formatMembershipForClient(membership),
-      }
+      }),
     });
 
   } catch (error) {

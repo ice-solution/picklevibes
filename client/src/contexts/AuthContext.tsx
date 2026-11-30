@@ -27,6 +27,8 @@ export interface User {
   platformMembership?: PlatformMembershipInfo;
   isPlatformAdmin?: boolean;
   managedStores?: ManagedStore[];
+  googleLinked?: boolean;
+  needsPhone?: boolean;
   preferences?: {
     notifications: {
       email: boolean;
@@ -41,6 +43,7 @@ export interface User {
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<User>;
+  loginWithGoogle: (credential: string) => Promise<User>;
   register: (userData: RegisterData) => Promise<User>;
   logout: () => void;
   loading: boolean;
@@ -57,6 +60,12 @@ interface RegisterData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 axios.defaults.baseURL = apiConfig.API_BASE_URL;
+
+function applyAuthSession(token: string, nextUser: User, setUser: (u: User) => void) {
+  localStorage.setItem('token', token);
+  axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+  setUser(nextUser);
+}
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -89,10 +98,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const response = await axios.post('/auth/login', { email, password });
       const { token, user: loggedInUser } = response.data;
-
-      localStorage.setItem('token', token);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      setUser(loggedInUser);
+      applyAuthSession(token, loggedInUser, setUser);
       return loggedInUser as User;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -100,14 +106,23 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const loginWithGoogle = async (credential: string) => {
+    try {
+      const response = await axios.post('/auth/google', { credential });
+      const { token, user: loggedInUser } = response.data;
+      applyAuthSession(token, loggedInUser, setUser);
+      return loggedInUser as User;
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
+      throw new Error(err.response?.data?.message || 'Google 登入失敗');
+    }
+  };
+
   const register = async (userData: RegisterData) => {
     try {
       const response = await axios.post('/auth/register', userData);
       const { token, user: registeredUser } = response.data;
-
-      localStorage.setItem('token', token);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-      setUser(registeredUser);
+      applyAuthSession(token, registeredUser, setUser);
       return registeredUser as User;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -133,6 +148,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           response.data.user.membershipExpiry ?? prev?.membershipExpiry,
         membershipLevel:
           response.data.user.membershipLevel ?? prev?.membershipLevel,
+        googleLinked: response.data.user.googleLinked ?? prev?.googleLinked,
+        needsPhone: response.data.user.needsPhone ?? false,
       }));
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -143,6 +160,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const value = {
     user,
     login,
+    loginWithGoogle,
     register,
     logout,
     loading,

@@ -51,7 +51,7 @@ GOOGLE_PROJECT_ID=your_project_id_from_json
 GOOGLE_PRIVATE_KEY_ID=your_private_key_id_from_json
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nyour_private_key_from_json\n-----END PRIVATE KEY-----\n"
 GOOGLE_CLIENT_EMAIL=your_service_account_email_from_json
-GOOGLE_CLIENT_ID=your_client_id_from_json
+# （唔需要 GOOGLE_CLIENT_ID；會員登入請用 GOOGLE_OAUTH_CLIENT_ID）
 ```
 
 **重要提示**：

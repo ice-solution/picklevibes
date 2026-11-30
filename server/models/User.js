@@ -15,15 +15,40 @@ const userSchema = new mongoose.Schema({
     lowercase: true,
     match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, '請輸入有效的電子郵件地址']
   },
+  /** Google OAuth subject；有值時 password 可為空 */
+  googleId: {
+    type: String,
+    default: null,
+    sparse: true,
+    unique: true,
+    trim: true,
+  },
   password: {
     type: String,
-    required: [true, '密碼為必填項目'],
+    required: [
+      function requiredPassword() {
+        return !this.googleId;
+      },
+      '密碼為必填項目',
+    ],
     minlength: [6, '密碼至少需要6個字符']
   },
   phone: {
     type: String,
-    required: [true, '電話號碼為必填項目'],
-    match: [/^[0-9+\-\s()]+$/, '請輸入有效的電話號碼']
+    required: [
+      function requiredPhone() {
+        return !this.googleId;
+      },
+      '電話號碼為必填項目',
+    ],
+    default: '',
+    validate: {
+      validator(v) {
+        if (v == null || String(v).trim() === '') return Boolean(this.googleId);
+        return /^[0-9+\-\s()]+$/.test(String(v));
+      },
+      message: '請輸入有效的電話號碼',
+    },
   },
   role: {
     type: String,
@@ -70,10 +95,10 @@ const userSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// 密碼加密中間件
+// 密碼加密中間件（Google-only 帳戶可無密碼）
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-  
+  if (!this.isModified('password') || !this.password) return next();
+
   try {
     const salt = await bcrypt.genSalt(12);
     this.password = await bcrypt.hash(this.password, salt);
@@ -85,6 +110,7 @@ userSchema.pre('save', async function(next) {
 
 // 密碼驗證方法
 userSchema.methods.comparePassword = async function(candidatePassword) {
+  if (!this.password) return false;
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
@@ -112,5 +138,3 @@ userSchema.methods.toJSON = function() {
 };
 
 module.exports = mongoose.model('User', userSchema);
-
-

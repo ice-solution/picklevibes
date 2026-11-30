@@ -199,22 +199,66 @@ function allianceBookingPath(item: SearchResult, query: SearchResponse['query'])
   const qSuffix = qs ? `?${qs}` : '';
 
   const courtSlug = searchCourtSlug(item);
-  const canonical = `/booking/${item.store.slug}/${courtSlug}/${query.date}${qSuffix}#time`;
+  const canonical = `/booking/${item.store.slug}/${courtSlug}/${query.date}${qSuffix}#confirm`;
 
   if (item.bookingUrl) {
     try {
       const u = new URL(item.bookingUrl);
       if (!isBrokenSearchBookingPath(u.pathname)) {
-        return `${u.pathname}${qs ? `?${qs}` : u.search}#time`;
+        return `${u.pathname}${qs ? `?${qs}` : u.search}#confirm`;
       }
     } catch {
       if (item.bookingUrl.startsWith('/') && !isBrokenSearchBookingPath(item.bookingUrl.split('?')[0])) {
         const base = item.bookingUrl.split('?')[0];
-        return `${base}${qSuffix}#time`;
+        return `${base}${qSuffix}#confirm`;
       }
     }
   }
   return canonical;
+}
+
+/** 封面／logo 404 時顯示預設佔位，唔出破碎圖示 */
+function SearchResultThumb({
+  cover,
+  logo,
+  storeName,
+}: {
+  cover: string;
+  logo: string;
+  storeName: string;
+}) {
+  const [coverFailed, setCoverFailed] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const showCover = Boolean(cover) && !coverFailed;
+
+  return (
+    <div className="relative w-[88px] h-[88px] sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-slate-100">
+      {showCover ? (
+        <img
+          src={cover}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={() => setCoverFailed(true)}
+        />
+      ) : (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1.5 text-center"
+          aria-label="暫無圖片"
+        >
+          <BuildingStorefrontIcon className="h-7 w-7 text-slate-300" />
+          <span className="text-[10px] leading-tight text-slate-400">暫無圖片</span>
+        </div>
+      )}
+      {logo && !logoFailed && (
+        <img
+          src={logo}
+          alt={`${storeName} logo`}
+          className="absolute top-1.5 left-1.5 h-7 w-7 rounded-full object-contain bg-white border border-white shadow-sm"
+          onError={() => setLogoFailed(true)}
+        />
+      )}
+    </div>
+  );
 }
 
 type Props = {
@@ -759,22 +803,11 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                           to={allianceBookingPath(item, data.query)}
                           className="flex gap-3 p-3 sm:p-4 hover:bg-slate-50 transition-colors"
                         >
-                          <div className="relative w-[88px] h-[88px] sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-slate-100">
-                            {cover ? (
-                              <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                            ) : (
-                              <div className="absolute inset-0 flex items-center justify-center text-slate-300">
-                                <BuildingStorefrontIcon className="h-8 w-8" />
-                              </div>
-                            )}
-                            {logo && (
-                              <img
-                                src={logo}
-                                alt=""
-                                className="absolute top-1.5 left-1.5 h-7 w-7 rounded-full object-contain bg-white border border-white shadow-sm"
-                              />
-                            )}
-                          </div>
+                          <SearchResultThumb
+                            cover={cover}
+                            logo={logo}
+                            storeName={item.store.name}
+                          />
 
                           <div className="flex-1 min-w-0 flex flex-col">
                             <div className="flex items-start justify-between gap-2">

@@ -5,6 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { getPostAuthRedirectPath } from '../utils/authRedirect';
 import PickCourtAuthLayout from '../layouts/PickCourtAuthLayout';
+import GoogleSignInButton from '../components/Auth/GoogleSignInButton';
+import type { User } from '../contexts/AuthContext';
 
 const Register: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -19,16 +21,28 @@ const Register: React.FC = () => {
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
 
-  const { register, user, loading: authLoading } = useAuth();
+  const { register, loginWithGoogle, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectFrom = (location.state as { from?: Location } | null)?.from;
 
+  const finishAuth = (loggedInUser: User) => {
+    const path = getPostAuthRedirectPath(redirectFrom, loggedInUser);
+    navigate(path, {
+      replace: true,
+      state:
+        loggedInUser.needsPhone && redirectFrom
+          ? { from: redirectFrom }
+          : undefined,
+    });
+  };
+
   useEffect(() => {
     if (!authLoading && user) {
-      navigate(getPostAuthRedirectPath(redirectFrom), { replace: true });
+      finishAuth(user);
     }
-  }, [authLoading, user, redirectFrom, navigate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -93,15 +107,29 @@ const Register: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await register({
+      const loggedInUser = await register({
         name: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password,
         phone: formData.phone.trim(),
       });
-      navigate(getPostAuthRedirectPath(redirectFrom), { replace: true });
+      finishAuth(loggedInUser);
     } catch (error: any) {
       setErrors({ general: error.message });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogle = async (credential: string) => {
+    setIsLoading(true);
+    setErrors({});
+    try {
+      const loggedInUser = await loginWithGoogle(credential);
+      finishAuth(loggedInUser);
+    } catch (error: unknown) {
+      const err = error as { message?: string };
+      setErrors({ general: err.message || 'Google 登入失敗' });
     } finally {
       setIsLoading(false);
     }
@@ -112,30 +140,46 @@ const Register: React.FC = () => {
   return (
     <PickCourtAuthLayout
       title="加入 PickCourt"
-      subtitle={
-        <>
-          或者{' '}
-          <Link
-            to="/login"
-            state={redirectFrom ? { from: redirectFrom } : undefined}
-            className="font-medium text-pickcourt-navy hover:text-pickcourt-gold transition-colors duration-200"
-          >
-            登入現有帳戶
-          </Link>
-        </>
+      subtitle="建立帳戶後即可訂場同管理兌換券"
+      brandLine="全聯盟通用帳戶 ・ 訂場／活動／積分一處管理"
+      secondaryAction={
+        <Link
+          to="/login"
+          state={redirectFrom ? { from: redirectFrom } : undefined}
+          className="flex items-center justify-center w-full rounded-xl border-2 border-pickcourt-navy/15 bg-white px-5 py-3.5 text-sm font-semibold text-pickcourt-navy hover:border-pickcourt-gold hover:bg-pickcourt-gold/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pickcourt-gold focus-visible:ring-offset-2"
+        >
+          已有帳戶？登入 →
+        </Link>
       }
     >
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <form className="space-y-6" onSubmit={handleSubmit}>
+        <form className="space-y-5" onSubmit={handleSubmit}>
           {errors.general && (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
               <p className="text-sm text-red-800">{errors.general}</p>
             </div>
           )}
+
+          <div>
+            <p className="text-sm font-medium text-pickcourt-navy mb-2">快速註冊</p>
+            <GoogleSignInButton
+              onCredential={handleGoogle}
+              text="signup_with"
+              disabled={isLoading}
+            />
+          </div>
+          <div className="relative py-0.5">
+            <div className="absolute inset-0 flex items-center" aria-hidden="true">
+              <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-white px-2 text-slate-500">或用電郵註冊</span>
+            </div>
+          </div>
 
           <div>
             <label htmlFor="name" className="block text-sm font-medium text-slate-700">

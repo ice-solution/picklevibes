@@ -11,46 +11,99 @@ import {
 
 type PickCourtAuthLayoutProps = {
   title: string;
+  /** 標題下短句（唔用嚟放註冊連結——註冊請用 secondaryAction） */
   subtitle?: ReactNode;
   children: ReactNode;
+  /** 左側品牌欄說明（desktop） */
+  brandLine?: string;
+  /** 鮮明次要行動（例如「立即註冊」整條 CTA） */
+  secondaryAction?: ReactNode;
 };
 
 /**
- * PickCourt 會員登入／註冊版面（非店鋪白標登入）
+ * PickCourt 會員登入／註冊版面：navy／gold split gate（非店鋪白標）
  */
 const PickCourtAuthLayout: React.FC<PickCourtAuthLayoutProps> = ({
   title,
   subtitle,
   children,
+  brandLine = '聯盟場地即時訂場 ・ 活動報名 ・ 平台積分',
+  secondaryAction,
 }) => {
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-white to-pickcourt-navy/[0.03] text-pickcourt-navy">
+    <div className="min-h-screen flex flex-col bg-slate-50 text-pickcourt-navy">
       <PickleCourtNav />
-      <div className="flex-1 flex flex-col justify-center py-10 sm:px-6 lg:px-8">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md text-center px-4">
-          <Link to={PICKCOURT_HOME} className="inline-flex items-center justify-center">
-            <img
-              src={PLATFORM_LOGO_PATH}
-              alt={PLATFORM_NAME}
-              width={112}
-              height={112}
-              className="h-24 w-24 object-contain"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (img.src.includes(PLATFORM_LOGO_FALLBACK_PATH)) return;
-                img.src = PLATFORM_LOGO_FALLBACK_PATH;
-              }}
-            />
-          </Link>
-          <h1 className="mt-6 text-3xl font-bold tracking-tight text-pickcourt-navy">{title}</h1>
-          {subtitle && <div className="mt-2 text-sm text-slate-600">{subtitle}</div>}
-        </div>
-
-        <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
-          <div className="bg-white py-8 px-4 shadow-xl rounded-2xl sm:px-10 border border-pickcourt-gold/20">
-            {children}
+      {/* fixed nav = h-16 / lg:h-20；同首頁搵場區一樣留位 */}
+      <div className="flex-1 grid lg:grid-cols-2 pt-20 lg:pt-24">
+        <aside className="relative hidden lg:flex flex-col bg-pickcourt-navy text-white px-12 xl:px-16 py-12 xl:py-14">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.18]"
+            style={{
+              backgroundImage:
+                'radial-gradient(ellipse 90% 70% at 10% 0%, #c9a227 0%, transparent 50%), radial-gradient(ellipse 60% 50% at 100% 100%, #243b66 0%, transparent 55%)',
+            }}
+            aria-hidden
+          />
+          <div className="relative z-10 flex flex-col flex-1 min-h-0">
+            <div className="max-w-md">
+              <h1 className="text-4xl xl:text-[2.75rem] font-bold tracking-tight leading-[1.12] text-white">
+                {title}
+              </h1>
+              <p className="mt-5 text-base text-white/80 leading-relaxed">{brandLine}</p>
+              <ul className="mt-10 space-y-3 text-sm text-white/70">
+                <li className="flex gap-3">
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
+                  跨店搜尋空缺，一鍵訂場
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
+                  平台積分／兌換券全聯盟通用
+                </li>
+                <li className="flex gap-3">
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
+                  可用 Google 或電郵快速開始
+                </li>
+              </ul>
+            </div>
+            <p className="mt-auto pt-12 text-xs text-white/45">香港匹克球聯盟訂場平台</p>
           </div>
-        </div>
+        </aside>
+
+        <main className="flex flex-col justify-center px-4 sm:px-8 py-10 sm:py-14">
+          <div className="w-full max-w-md mx-auto">
+            <div className="lg:hidden mb-8">
+              <Link to={PICKCOURT_HOME} className="inline-flex items-center gap-2.5">
+                <img
+                  src={PLATFORM_LOGO_PATH}
+                  alt={PLATFORM_NAME}
+                  width={48}
+                  height={48}
+                  className="h-12 w-12 object-contain"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.src.includes(PLATFORM_LOGO_FALLBACK_PATH)) return;
+                    img.src = PLATFORM_LOGO_FALLBACK_PATH;
+                  }}
+                />
+                <span className="font-semibold tracking-tight text-lg text-pickcourt-navy">
+                  Pick<span className="text-pickcourt-gold">Court</span>
+                </span>
+              </Link>
+              <h1 className="mt-5 text-3xl font-bold tracking-tight text-pickcourt-navy">{title}</h1>
+              {subtitle ? <div className="mt-2 text-sm text-slate-600">{subtitle}</div> : null}
+            </div>
+
+            <div className="hidden lg:block mb-6">
+              {subtitle ? <div className="text-sm text-slate-600">{subtitle}</div> : null}
+            </div>
+
+            <div className="rounded-2xl border border-pickcourt-navy/10 bg-white px-5 py-7 sm:px-8 sm:py-8 shadow-[0_12px_40px_-12px_rgba(15,31,61,0.28)]">
+              {children}
+            </div>
+
+            {secondaryAction ? <div className="mt-5">{secondaryAction}</div> : null}
+          </div>
+        </main>
       </div>
       <PickleCourtFooter />
     </div>

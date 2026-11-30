@@ -16,6 +16,7 @@ import Pricing from './pages/Pricing';
 import Booking from './pages/Booking';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import CompletePhone from './pages/CompletePhone';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import MyBookings from './pages/MyBookings';
@@ -185,6 +186,7 @@ function AppShell() {
                 <Route path="/pickcourt/login" element={<Navigate to="/login" replace />} />
                 <Route path="/picklecourt/login" element={<Navigate to="/login" replace />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/complete-phone" element={<CompletePhone />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password/:token" element={<ResetPassword />} />
                 <Route 

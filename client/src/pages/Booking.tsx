@@ -7,7 +7,6 @@ import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import BookingPicker from '../components/Booking/BookingPicker';
 import PickCourtBookingPicker from '../components/Booking/PickCourtBookingPicker';
-import PlayerForm from '../components/Booking/PlayerForm';
 import BookingSummary from '../components/Booking/BookingSummary';
 import BackToTop from '../components/Common/BackToTop';
 import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
@@ -17,7 +16,7 @@ import { isPickCourtBookingPath, isPickCourtPresetBooking } from '../utils/pickc
 import { suggestCourtSlug } from '../constants/courtSlug';
 import { useDocumentStoreBrand } from '../hooks/useDocumentStoreBrand';
 import { storePrimaryColor } from '../utils/storeBrandUtils';
-import { CalendarDaysIcon, ClockIcon, UsersIcon } from '@heroicons/react/24/outline';
+import { CalendarDaysIcon, ClockIcon } from '@heroicons/react/24/outline';
 import {
   buildBookingUrl,
   pickBookingPrefillSearch,
@@ -92,6 +91,17 @@ const Booking: React.FC = () => {
   const lastAutoScrollKeyRef = useRef('');
   const prefillTimeAppliedRef = useRef(false);
 
+  // 聯絡資料由帳戶自動帶入（合併 details 後確認頁直接用）
+  useEffect(() => {
+    if (!user) return;
+    setBookingFormData((prev) => ({
+      ...prev,
+      contactName: prev.contactName || user.name || '',
+      contactEmail: prev.contactEmail || user.email || '',
+      contactPhone: prev.contactPhone || user.phone || '',
+    }));
+  }, [user]);
+
   const stableAvailability = useMemo(() => availability, [availability]);
   const progressStep = sectionToProgressStep(activeSection);
 
@@ -103,13 +113,11 @@ const Booking: React.FC = () => {
   const steps = isPresetBooking
     ? [
         { id: 1, name: '選日期時段', icon: CalendarDaysIcon },
-        { id: 2, name: '填寫資料', icon: UsersIcon },
-        { id: 3, name: '確認預約', icon: ClockIcon },
+        { id: 2, name: '確認扣款', icon: ClockIcon },
       ]
     : [
         { id: 1, name: '選擇預約', icon: CalendarDaysIcon },
-        { id: 2, name: '填寫資料', icon: UsersIcon },
-        { id: 3, name: '確認預約', icon: ClockIcon },
+        { id: 2, name: '確認扣款', icon: ClockIcon },
       ];
 
   const courtSlugForUrl = useCallback((court: typeof selectedCourt) => {
@@ -284,10 +292,20 @@ const Booking: React.FC = () => {
         const courtSlugInPath =
           routeParams.courtSlug || (resolvedCourt ? courtSlugForUrl(resolvedCourt) : undefined);
 
+        const { startTime: prefillStart, duration: prefillDuration } =
+          parseBookingSearchPrefill(location.search);
+        if (prefillStart && routeParams.date) {
+          const prefillEnd = addMinutesToTimeHHmm(prefillStart, prefillDuration);
+          if (prefillEnd) {
+            setSelectedTimeSlot({ start: prefillStart, end: prefillEnd });
+          }
+        }
+
         const targetSection = inferBookingSection({
           storeSlug: routeParams.storeSlug,
           courtSlug: courtSlugInPath,
           date: routeParams.date,
+          hasTime: Boolean(prefillStart),
           hash: location.hash,
         });
         const p: BookingPathParams = {
@@ -344,6 +362,12 @@ const Booking: React.FC = () => {
 
     prefillTimeAppliedRef.current = true;
     setSelectedTimeSlot({ start: startTime, end });
+    // 同步直入確認：唔等 availability（避免 effect 重跑 cancel 後停喺 #time）
+    goToSection('confirm', {
+      storeSlug: selectedStore.slug,
+      courtSlug: courtSlugForUrl(selectedCourt)!,
+      date: selectedDate,
+    });
 
     let cancelled = false;
     (async () => {
@@ -358,14 +382,7 @@ const Booking: React.FC = () => {
           setAvailability(availability);
         }
       } catch {
-        // 時段仍預選；價錢可喺確認前再查
-      }
-      if (!cancelled) {
-        goToSection('details', {
-          storeSlug: selectedStore.slug,
-          courtSlug: courtSlugForUrl(selectedCourt)!,
-          date: selectedDate,
-        });
+        // 時段已預選；價錢可喺確認頁再查
       }
     })();
 
@@ -424,7 +441,7 @@ const Booking: React.FC = () => {
     if (slot && selectedStore?.slug && selectedCourt && selectedDate) {
       const slug = courtSlugForUrl(selectedCourt);
       if (slug) {
-        goToSection('details', {
+        goToSection('confirm', {
           storeSlug: selectedStore.slug,
           courtSlug: slug,
           date: selectedDate,
@@ -433,42 +450,16 @@ const Booking: React.FC = () => {
     }
   };
 
-  const canProceedToConfirm = () =>
-    bookingFormData.totalPlayers > 0 &&
-    bookingFormData.contactName.trim() !== '' &&
-    bookingFormData.contactEmail.trim() !== '' &&
-    bookingFormData.contactPhone.trim() !== '';
-
-  const goToConfirm = () => {
-    if (!canProceedToConfirm()) return;
-    goToSection('confirm');
-  };
-
   const goBack = () => {
-    if (isPresetBooking) {
-      switch (activeSection) {
-        case 'confirm':
-          goToSection('details');
-          break;
-        case 'details':
-          goToSection('time');
-          break;
-        case 'time':
-          goToSection('date');
-          break;
-        default:
-          break;
-      }
+    if (activeSection === 'confirm' || activeSection === 'details') {
+      goToSection('time');
       return;
     }
-
+    if (isPresetBooking) {
+      if (activeSection === 'time') goToSection('date');
+      return;
+    }
     switch (activeSection) {
-      case 'confirm':
-        goToSection('details');
-        break;
-      case 'details':
-        goToSection('time');
-        break;
       case 'time':
         goToSection('date');
         break;
@@ -517,55 +508,57 @@ const Booking: React.FC = () => {
   }
 
   const showLoading = loading || hydrating;
-  const showDetails =
-    Boolean(selectedTimeSlot) && ['details', 'confirm'].includes(activeSection);
-  const showConfirm = activeSection === 'confirm' && canProceedToConfirm();
+  const showConfirm =
+    Boolean(selectedTimeSlot) &&
+    (activeSection === 'confirm' || activeSection === 'details');
 
   return (
     <div className={`min-h-screen ${isPickCourtBooking ? 'bg-slate-50 pb-24 lg:pb-0' : 'bg-gray-50'}`}>
       {isPickCourtBooking && !isConsumerHost && <PickleCourtNav />}
       <div className={`${isPickCourtBooking ? 'pt-20' : ''} py-8`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-12"
-        >
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-            {isPresetBooking && selectedCourt
-              ? `預約 ${selectedCourt.name}`
-              : '預約場地'}
-          </h1>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">
-            {isPresetBooking && selectedStore
-              ? `${selectedStore.name} · 選擇日期與時段即可完成預約`
-              : '選擇店鋪、場地、日期後即可在同一頁挑選時段'}
-          </p>
-        </motion.div>
+        {!showConfirm && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-8"
+          >
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
+              {isPresetBooking && selectedCourt
+                ? `預約 ${selectedCourt.name}`
+                : '預約場地'}
+            </h1>
+            <p className="text-lg text-gray-600 max-w-3xl mx-auto">
+              {isPresetBooking && selectedStore
+                ? `${selectedStore.name} · 揀時段後確認扣款即可`
+                : '揀好時段後即可確認並扣款'}
+            </p>
+          </motion.div>
+        )}
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mb-12"
+          transition={{ duration: 0.6, delay: 0.1 }}
+          className={showConfirm ? 'mb-6' : 'mb-10'}
         >
-          <div className="flex items-center justify-center overflow-x-auto pb-2">
+          <div className="flex items-center justify-center overflow-x-auto pb-1">
             <div className="flex items-center space-x-2 md:space-x-4 min-w-max px-2">
               {steps.map((step, index) => (
                 <div key={step.id} className="flex items-center">
                   <div
-                    className={`flex items-center justify-center w-10 h-10 rounded-full border-2 ${
+                    className={`flex items-center justify-center w-9 h-9 rounded-full border-2 ${
                       progressStep >= step.id
-                        ? 'bg-primary-600 border-primary-600 text-white'
+                        ? 'bg-[#0f1f3d] border-[#0f1f3d] text-white'
                         : 'bg-white border-gray-300 text-gray-400'
                     }`}
                   >
-                    <step.icon className="w-5 h-5" />
+                    <step.icon className="w-4 h-4" />
                   </div>
                   <span
                     className={`ml-2 text-sm font-medium whitespace-nowrap ${
-                      progressStep >= step.id ? 'text-primary-600' : 'text-gray-400'
+                      progressStep >= step.id ? 'text-[#0f1f3d]' : 'text-gray-400'
                     }`}
                   >
                     {step.name}
@@ -573,7 +566,7 @@ const Booking: React.FC = () => {
                   {index < steps.length - 1 && (
                     <div
                       className={`w-6 md:w-8 h-0.5 mx-2 md:mx-4 ${
-                        progressStep > step.id ? 'bg-primary-600' : 'bg-gray-300'
+                        progressStep > step.id ? 'bg-[#0f1f3d]' : 'bg-gray-300'
                       }`}
                     />
                   )}
@@ -598,11 +591,33 @@ const Booking: React.FC = () => {
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto" />
             <p className="mt-4 text-gray-600">載入中...</p>
           </div>
+        ) : showConfirm ? (
+          <div className="max-w-xl mx-auto">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+              <section id="booking-section-confirm" className="scroll-mt-24">
+                <BookingSummary
+                  court={selectedCourt}
+                  date={selectedDate}
+                  timeSlot={selectedTimeSlot}
+                  bookingData={bookingFormData}
+                  availability={stableAvailability}
+                  onReset={resetBooking}
+                  onPrevStep={goBack}
+                  onEditBooking={handleEditBooking}
+                  includeSoloCourt={includeSoloCourt}
+                  soloCourtAvailable={soloCourtAvailable}
+                  onToggleSoloCourt={setIncludeSoloCourt}
+                  storeName={selectedStore?.name}
+                  storeAddress={selectedStore?.address}
+                />
+              </section>
+            </div>
+          </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2">
               <div className="bg-white rounded-2xl shadow-lg p-8">
-                {!showConfirm && isPresetBooking ? (
+                {isPresetBooking ? (
                   <PickCourtBookingPicker
                     store={selectedStore}
                     court={selectedCourt}
@@ -614,7 +629,7 @@ const Booking: React.FC = () => {
                     onSelectTime={handleSelectTime}
                     onAvailabilityChange={setAvailability}
                   />
-                ) : !showConfirm ? (
+                ) : (
                   <BookingPicker
                     stores={stores}
                     selectedStore={selectedStore}
@@ -629,60 +644,6 @@ const Booking: React.FC = () => {
                     onSelectTime={handleSelectTime}
                     onAvailabilityChange={setAvailability}
                   />
-                ) : null}
-
-                {showDetails && !showConfirm && (
-                  <section
-                    id="booking-section-details"
-                    className="pt-8 border-t border-gray-100 scroll-mt-24 mt-10"
-                  >
-                    <PlayerForm
-                      formData={bookingFormData}
-                      onFormDataChange={setBookingFormData}
-                      maxPlayers={selectedCourt?.capacity || 8}
-                    />
-                    <div className="flex justify-between mt-8 pt-6 border-t border-gray-200">
-                      <button
-                        type="button"
-                        onClick={goBack}
-                        className="px-6 py-3 rounded-lg font-medium bg-gray-200 text-gray-700 hover:bg-gray-300"
-                      >
-                        上一步
-                      </button>
-                      <button
-                        type="button"
-                        onClick={goToConfirm}
-                        disabled={!canProceedToConfirm()}
-                        className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                          canProceedToConfirm()
-                            ? 'bg-primary-600 text-white hover:bg-primary-700'
-                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        }`}
-                      >
-                        確認預約
-                      </button>
-                    </div>
-                  </section>
-                )}
-
-                {showConfirm && (
-                  <section id="booking-section-confirm" className="scroll-mt-24">
-                    <BookingSummary
-                      court={selectedCourt}
-                      date={selectedDate}
-                      timeSlot={selectedTimeSlot}
-                      bookingData={bookingFormData}
-                      availability={stableAvailability}
-                      onReset={resetBooking}
-                      onPrevStep={goBack}
-                      onEditBooking={handleEditBooking}
-                      includeSoloCourt={includeSoloCourt}
-                      soloCourtAvailable={soloCourtAvailable}
-                      onToggleSoloCourt={setIncludeSoloCourt}
-                      storeName={selectedStore?.name}
-                      storeAddress={selectedStore?.address}
-                    />
-                  </section>
                 )}
               </div>
             </div>
