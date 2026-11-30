@@ -64,11 +64,19 @@ function buildLine(coachClass, coachId) {
   };
 }
 
-async function loadUnpaidClassesForRange({ dateFrom, dateTo, store, coachId } = {}) {
+async function loadClassesForRange({
+  dateFrom,
+  dateTo,
+  store,
+  coachId,
+  paymentStatus = 'unpaid',
+} = {}) {
   const q = {
     status: 'scheduled',
-    paymentStatus: 'unpaid',
   };
+  if (paymentStatus === 'paid' || paymentStatus === 'unpaid') {
+    q.paymentStatus = paymentStatus;
+  }
   applySessionDateRange(q, dateFrom, dateTo);
   if (store) q.store = store;
   if (coachId) {
@@ -96,11 +104,11 @@ async function loadUnpaidClassesForRange({ dateFrom, dateTo, store, coachId } = 
     .lean();
 }
 
-/**
- * 按教練聚合未付課堂
- */
-async function buildUnpaidSummary({ dateFrom, dateTo, store } = {}) {
-  const classes = await loadUnpaidClassesForRange({ dateFrom, dateTo, store });
+async function loadUnpaidClassesForRange(opts = {}) {
+  return loadClassesForRange({ ...opts, paymentStatus: 'unpaid' });
+}
+
+function aggregateClassesByCoach(classes) {
   const byCoach = new Map();
 
   for (const cc of classes) {
@@ -144,22 +152,39 @@ async function buildUnpaidSummary({ dateFrom, dateTo, store } = {}) {
     }
   }
 
-  const coaches = [...byCoach.values()]
+  return [...byCoach.values()]
     .map((c) => ({
       ...c,
       totalHours: Math.round(c.totalHours * 100) / 100,
       totalAmount: Math.round(c.totalAmount * 100) / 100,
     }))
     .sort((a, b) => b.totalAmount - a.totalAmount || a.name.localeCompare(b.name, 'zh-HK'));
+}
+
+/**
+ * 按教練聚合未付／已付課堂
+ */
+async function buildPaymentSummary({ dateFrom, dateTo, store, paymentStatus = 'unpaid' } = {}) {
+  const classes = await loadClassesForRange({ dateFrom, dateTo, store, paymentStatus });
+  const coaches = aggregateClassesByCoach(classes);
 
   return {
     dateFrom: parseYmdOrNull(dateFrom) || '',
     dateTo: parseYmdOrNull(dateTo) || '',
+    paymentStatus,
     coachCount: coaches.length,
     classCount: classes.length,
     totalAmount: coaches.reduce((s, c) => s + c.totalAmount, 0),
     coaches,
   };
+}
+
+async function buildUnpaidSummary(opts = {}) {
+  return buildPaymentSummary({ ...opts, paymentStatus: 'unpaid' });
+}
+
+async function buildPaidSummary(opts = {}) {
+  return buildPaymentSummary({ ...opts, paymentStatus: 'paid' });
 }
 
 function payoutUploadsDir() {
@@ -310,9 +335,143 @@ async function settleCoachPayroll({
   };
 }
 
-async function listPayouts({ limit = 50 } = {}) {
+/**
+ * 已逐堂標記付款嘅課堂 → 合併成一張結算單 + PDF（唔再入會計）
+ */
+async function exportPaidCoachPayroll({
+  coachId,
+  dateFrom,
+  dateTo,
+  store,
+  classIds,
+  adminUserId,
+}) {
+  if (!coachId) {
+    const err = new Error('請指定教練');
+    err.status = 400;
+    throw err;
+  }
+
+  const coach = await User.findById(coachId).select(
+    'name email phone coachHourlyRate coachPaymentInfo role'
+  );
+  if (!coach) {
+    const err = new Error('教練不存在');
+    err.status = 404;
+    throw err;
+  }
+
+  let classes = await loadClassesForRange({
+    dateFrom,
+    dateTo,
+    store,
+    coachId,
+    paymentStatus: 'paid',
+  });
+  if (Array.isArray(classIds) && classIds.length > 0) {
+    const allow = new Set(classIds.map((id) => String(id)));
+    classes = classes.filter((c) => allow.has(String(c._id)));
+  }
+
+  if (classes.length === 0) {
+    const err = new Error('此期間沒有該教練的已付款課堂可匯總');
+    err.status = 400;
+    throw err;
+  }
+
+  const lines = [];
+  let multiCoachClassCount = 0;
+  for (const lean of classes) {
+    const line = buildLine(lean, coachId);
+    if (!line) continue;
+    if (line.multiCoach) multiCoachClassCount += 1;
+    lines.push(line);
+  }
+
+  if (lines.length === 0) {
+    const err = new Error('沒有可匯總的薪資明細');
+    err.status = 400;
+    throw err;
+  }
+
+  const resolvedFrom = parseYmdOrNull(dateFrom) || sessionDateYmd(lines[0].sessionDate) || '';
+  const resolvedTo =
+    parseYmdOrNull(dateTo) || sessionDateYmd(lines[lines.length - 1].sessionDate) || '';
+  const totalAmount = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const totalHours = lines.reduce((s, l) => s + (Number(l.hours) || 0), 0);
+  const classIdList = lines.map((l) => l.coachClass);
+
+  // 同一教練＋同一期間：更新既有結算單，避免重複出多張
+  let payout = await CoachPayout.findOne({
+    coach: coachId,
+    dateFrom: resolvedFrom,
+    dateTo: resolvedTo,
+  }).sort({ settledAt: -1 });
+
+  if (payout) {
+    payout.classCount = lines.length;
+    payout.totalHours = Math.round(totalHours * 100) / 100;
+    payout.totalAmount = Math.round(totalAmount * 100) / 100;
+    payout.lines = lines;
+    payout.classIds = classIdList;
+    payout.multiCoachClassCount = multiCoachClassCount;
+    payout.settledBy = adminUserId;
+    payout.settledAt = new Date();
+    if (store) payout.store = store;
+    await payout.save();
+  } else {
+    payout = await CoachPayout.create({
+      coach: coachId,
+      dateFrom: resolvedFrom,
+      dateTo: resolvedTo,
+      store: store || null,
+      classCount: lines.length,
+      totalHours: Math.round(totalHours * 100) / 100,
+      totalAmount: Math.round(totalAmount * 100) / 100,
+      lines,
+      classIds: classIdList,
+      multiCoachClassCount,
+      settledBy: adminUserId,
+      settledAt: new Date(),
+    });
+  }
+
+  let pdfPath = '';
+  try {
+    pdfPath = await generateAndStorePdf(payout, coach);
+  } catch (pdfErr) {
+    console.error('已付款匯總 PDF 生成失敗:', pdfErr.message);
+  }
+
+  return {
+    payout: await CoachPayout.findById(payout._id)
+      .populate('coach', 'name email phone coachPaymentInfo')
+      .populate('settledBy', 'name email')
+      .lean(),
+    pdfPath,
+    pdfUrl: pdfPath ? `/uploads/${pdfPath}` : '',
+    classCount: lines.length,
+    multiCoachClassCount,
+  };
+}
+
+async function listPayouts({ limit = 50, dateFrom, dateTo } = {}) {
   const n = Math.min(Math.max(Number(limit) || 50, 1), 200);
-  return CoachPayout.find()
+  const q = {};
+  const from = parseYmdOrNull(dateFrom);
+  const to = parseYmdOrNull(dateTo);
+  // 結算單期間與查詢期間有重疊：payout.dateFrom <= to && payout.dateTo >= from
+  if (from || to) {
+    if (from && to) {
+      q.dateFrom = { $lte: to };
+      q.dateTo = { $gte: from };
+    } else if (from) {
+      q.dateTo = { $gte: from };
+    } else if (to) {
+      q.dateFrom = { $lte: to };
+    }
+  }
+  return CoachPayout.find(q)
     .populate('coach', 'name email phone coachPaymentInfo')
     .populate('settledBy', 'name email')
     .sort({ settledAt: -1 })
@@ -349,7 +508,9 @@ module.exports = {
   parseYmdOrNull,
   applySessionDateRange,
   buildUnpaidSummary,
+  buildPaidSummary,
   settleCoachPayroll,
+  exportPaidCoachPayroll,
   listPayouts,
   getPayoutPdfBuffer,
 };

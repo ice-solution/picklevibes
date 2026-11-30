@@ -27,7 +27,9 @@ const {
 const {
   applySessionDateRange,
   buildUnpaidSummary,
+  buildPaidSummary,
   settleCoachPayroll,
+  exportPaidCoachPayroll,
   listPayouts,
   getPayoutPdfBuffer,
 } = require('../services/coachPayrollService');
@@ -220,10 +222,29 @@ router.get('/unpaid-summary', [auth, adminAuth], async (req, res) => {
   }
 });
 
+// @route   GET /api/coach-classes/paid-summary
+router.get('/paid-summary', [auth, adminAuth], async (req, res) => {
+  try {
+    const summary = await buildPaidSummary({
+      dateFrom: req.query.dateFrom,
+      dateTo: req.query.dateTo,
+      store: req.query.store || undefined,
+    });
+    res.json(summary);
+  } catch (error) {
+    console.error('coach-classes paid-summary:', error);
+    res.status(500).json({ message: error.message || '讀取已付款匯總失敗' });
+  }
+});
+
 // @route   GET /api/coach-classes/payouts
 router.get('/payouts', [auth, adminAuth], async (req, res) => {
   try {
-    const payouts = await listPayouts({ limit: req.query.limit });
+    const payouts = await listPayouts({
+      limit: req.query.limit,
+      dateFrom: req.query.dateFrom,
+      dateTo: req.query.dateTo,
+    });
     res.json({
       payouts: payouts.map((p) => ({
         ...p,
@@ -275,6 +296,31 @@ router.post('/settle-coach', [auth, adminAuth], async (req, res) => {
     res.status(error.status || 500).json({
       message: error.message || '結算失敗',
       failed: error.failed || undefined,
+    });
+  }
+});
+
+// @route   POST /api/coach-classes/export-paid-coach
+// 已逐堂標記付款 → 合併成月結 PDF（唔再入會計）
+router.post('/export-paid-coach', [auth, adminAuth], async (req, res) => {
+  try {
+    const { coachId, dateFrom, dateTo, store, classIds } = req.body || {};
+    const result = await exportPaidCoachPayroll({
+      coachId,
+      dateFrom,
+      dateTo,
+      store: store || undefined,
+      classIds: Array.isArray(classIds) ? classIds : undefined,
+      adminUserId: req.user.id || req.user._id,
+    });
+    res.json({
+      message: `已匯總 ${result.classCount} 堂已付款課堂並產生 PDF`,
+      ...result,
+    });
+  } catch (error) {
+    console.error('coach-classes export-paid-coach:', error);
+    res.status(error.status || 500).json({
+      message: error.message || '匯總 PDF 失敗',
     });
   }
 });
