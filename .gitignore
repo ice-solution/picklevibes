@@ -18,6 +18,8 @@ node_modules/
 .env.production.local
 .env.production
 .env.uat
+.env.pickcourtuat
+.env.pickcourtproduction
 
 # Logs
 npm-debug.log*
