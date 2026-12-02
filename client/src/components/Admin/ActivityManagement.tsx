@@ -33,6 +33,17 @@ interface Activity {
   store?: string | { _id: string; name?: string; slug?: string } | null;
   status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
   category?: 'regular' | 'trial' | null;
+  courseMode?: 'single' | 'multi_session';
+  pricePerSession?: number | null;
+  sessions?: Array<{
+    _id: string;
+    startAt: string;
+    endAt: string;
+    maxParticipants: number;
+    minToConfirm: number;
+    currentParticipants?: number;
+    status?: 'open' | 'confirmed' | 'cancelled';
+  }>;
   organizer: {
     _id: string;
     name: string;
@@ -167,6 +178,16 @@ const ActivityManagement: React.FC = () => {
     location: '',
     requirements: '',
     category: '' as '' | 'regular' | 'trial',
+    courseMode: 'single' as 'single' | 'multi_session',
+    pricePerSession: 0,
+    sessionDrafts: [] as Array<{
+      _id?: string;
+      startAt: string;
+      endAt: string;
+      maxParticipants: number;
+      minToConfirm: number;
+      status?: 'open' | 'confirmed' | 'cancelled';
+    }>,
     coaches: [] as any[],
     storeId: '',
     venueHoldMode: 'full_venue' as 'full_venue' | 'single_court',
@@ -332,6 +353,12 @@ const ActivityManagement: React.FC = () => {
       location: first?.address || '',
       requirements: '',
       category: '',
+      courseMode: 'single',
+      pricePerSession: 0,
+      sessionDrafts: [
+        { startAt: '', endAt: '', maxParticipants: 10, minToConfirm: 4 },
+        { startAt: '', endAt: '', maxParticipants: 10, minToConfirm: 4 },
+      ],
       coaches: [],
       storeId: first?._id || '',
       venueHoldMode: 'full_venue',
@@ -440,6 +467,22 @@ const ActivityManagement: React.FC = () => {
       location: activity.location,
       requirements: activity.requirements || '',
       category: activity.category === 'trial' || activity.category === 'regular' ? activity.category : '',
+      courseMode: activity.courseMode === 'multi_session' ? 'multi_session' : 'single',
+      pricePerSession: activity.pricePerSession ?? activity.price ?? 0,
+      sessionDrafts:
+        activity.courseMode === 'multi_session' && Array.isArray(activity.sessions)
+          ? activity.sessions.map((s) => ({
+              _id: s._id,
+              startAt: formatDateTimeLocalHourOnly(s.startAt),
+              endAt: formatDateTimeLocalHourOnly(s.endAt),
+              maxParticipants: s.maxParticipants,
+              minToConfirm: s.minToConfirm,
+              status: s.status || 'open',
+            }))
+          : [
+              { startAt: '', endAt: '', maxParticipants: 10, minToConfirm: 4 },
+              { startAt: '', endAt: '', maxParticipants: 10, minToConfirm: 4 },
+            ],
       coaches: activity.coaches || [],
       storeId: isStoreVenue ? matchedStore!._id : storeId,
       venueHoldMode: activity.venueHoldMode === 'single_court' ? 'single_court' : 'full_venue',
@@ -486,7 +529,23 @@ const ActivityManagement: React.FC = () => {
         return;
       }
 
-      if (isStoreVenue) {
+      const isMulti = formData.courseMode === 'multi_session';
+      if (isMulti) {
+        if (!formData.pricePerSession && formData.pricePerSession !== 0) {
+          alert('請填寫每堂費用');
+          return;
+        }
+        if (formData.sessionDrafts.length < 2) {
+          alert('多分堂課程請至少 2 堂');
+          return;
+        }
+        if (formData.sessionDrafts.some((s) => !s.startAt || !s.endAt)) {
+          alert('請填妥每一堂的開始／結束時間');
+          return;
+        }
+      }
+
+      if (isStoreVenue && !isMulti) {
         if (
           formData.venueHoldMode === 'single_court' &&
           formData.venueHoldCourtIds.length === 0
@@ -499,11 +558,28 @@ const ActivityManagement: React.FC = () => {
       const url = selectedActivity ? `${apiBaseUrl}/activities/${selectedActivity._id}` : `${apiBaseUrl}/activities`;
       const method = selectedActivity ? 'PUT' : 'POST';
 
+      const sessionStarts = formData.sessionDrafts
+        .map((s) => snapDateTimeLocalToHour(s.startAt))
+        .filter(Boolean)
+        .sort();
+      const sessionEnds = formData.sessionDrafts
+        .map((s) => snapDateTimeLocalToHour(s.endAt))
+        .filter(Boolean)
+        .sort();
+
       const submitPayload = {
         ...formData,
         storeId: finalStoreId,
-        startDate: snapDateTimeLocalToHour(formData.startDate),
-        endDate: snapDateTimeLocalToHour(formData.endDate)
+        price: isMulti ? formData.pricePerSession : formData.price,
+        maxParticipants: isMulti
+          ? Math.max(...formData.sessionDrafts.map((s) => s.maxParticipants), 1)
+          : formData.maxParticipants,
+        startDate: isMulti
+          ? sessionStarts[0] || formData.startDate
+          : snapDateTimeLocalToHour(formData.startDate),
+        endDate: isMulti
+          ? sessionEnds[sessionEnds.length - 1] || formData.endDate
+          : snapDateTimeLocalToHour(formData.endDate),
       };
 
       const buildFormData = (confirmVenueConflict = false) => {
@@ -514,7 +590,8 @@ const ActivityManagement: React.FC = () => {
             key === 'venueHoldMode' ||
             key === 'venueHoldCourtId' ||
             key === 'venueHoldCourtIds' ||
-            key === 'storeId'
+            key === 'storeId' ||
+            key === 'sessionDrafts'
           ) {
             return;
           }
@@ -531,9 +608,28 @@ const ActivityManagement: React.FC = () => {
             }
           }
         });
+        if (isMulti) {
+          formDataToSend.set('courseMode', 'multi_session');
+          formDataToSend.set('pricePerSession', String(formData.pricePerSession));
+          formDataToSend.set(
+            'sessions',
+            JSON.stringify(
+              formData.sessionDrafts.map((s) => ({
+                _id: s._id,
+                startAt: snapDateTimeLocalToHour(s.startAt),
+                endAt: snapDateTimeLocalToHour(s.endAt),
+                maxParticipants: s.maxParticipants,
+                minToConfirm: s.minToConfirm,
+                status: s.status,
+              }))
+            )
+          );
+        } else {
+          formDataToSend.set('courseMode', 'single');
+        }
         formDataToSend.append('location', finalLocation);
         formDataToSend.append('storeId', finalStoreId);
-        if (isStoreVenue) {
+        if (isStoreVenue && !isMulti) {
           formDataToSend.append('venueHoldMode', formData.venueHoldMode);
           if (formData.venueHoldMode === 'single_court') {
             formData.venueHoldCourtIds.forEach((id, index) => {
@@ -1202,6 +1298,11 @@ const ActivityManagement: React.FC = () => {
                         {CATEGORY_LABEL[activity.category]}
                       </span>
                     )}
+                    {activity.courseMode === 'multi_session' && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-violet-50 text-violet-700">
+                        多分堂 · {(activity.sessions || []).filter((s) => s.status !== 'cancelled').length || 0} 堂
+                      </span>
+                    )}
                     {activity.isEffectivelyPinned && (
                       <span className="text-xs text-amber-700">{formatPinUntil(activity.pinnedUntil)}</span>
                     )}
@@ -1241,7 +1342,11 @@ const ActivityManagement: React.FC = () => {
                   </div>
                   <div className="flex items-center text-sm text-gray-600">
                     <CurrencyDollarIcon className="h-4 w-4 mr-2" />
-                    <span>{activity.price} 積分/人</span>
+                    <span>
+                      {activity.courseMode === 'multi_session'
+                        ? `每堂 ${activity.pricePerSession ?? activity.price} 積分/人`
+                        : `${activity.price} 積分/人`}
+                    </span>
                   </div>
                   {activity.coaches && activity.coaches.length > 0 && (
                     <div className="flex items-center text-sm text-gray-600">
@@ -1652,6 +1757,29 @@ const ActivityManagement: React.FC = () => {
                 </div>
 
                 <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    課程類型 <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={formData.courseMode}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        courseMode: e.target.value as 'single' | 'multi_session',
+                      })
+                    }
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                    disabled={Boolean(selectedActivity)}
+                  >
+                    <option value="single">單次活動（舊有）</option>
+                    <option value="multi_session">多分堂課程（新：任選堂數計價）</option>
+                  </select>
+                  {selectedActivity && (
+                    <p className="mt-1 text-xs text-gray-500">已建立活動唔可以改課程類型，以免影響舊報名。</p>
+                  )}
+                </div>
+
+                <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       活動地點 <span className="text-red-500">*</span>
                     </label>
@@ -1732,7 +1860,12 @@ const ActivityManagement: React.FC = () => {
                         </div>
                       </>
                     )}
-                    {isStoreLocationSelected && (
+                    {isStoreLocationSelected && formData.courseMode === 'multi_session' && (
+                      <p className="mt-2 text-xs text-gray-500">
+                        多分堂課程唔會預留場地／檢查時段衝突，只作活動地點顯示。
+                      </p>
+                    )}
+                    {isStoreLocationSelected && formData.courseMode === 'single' && (
                       <div className="mt-3 space-y-2 rounded-lg border border-amber-100 bg-amber-50/80 p-3">
                         <label className="block text-sm font-medium text-gray-800">
                           場地佔用方式 <span className="text-red-500">*</span>
@@ -1857,38 +1990,62 @@ const ActivityManagement: React.FC = () => {
                 </div>
 
                 {/* 人數限制和費用 */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      人數限制 <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={formData.maxParticipants}
-                      onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                      min="1"
-                      max="100"
-                      required
-                    />
-                  </div>
+                {formData.courseMode === 'single' ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        人數限制 <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.maxParticipants}
+                        onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        min="1"
+                        max="100"
+                        required
+                      />
+                    </div>
 
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        費用 (積分) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        value={formData.price}
+                        onChange={(e) => setFormData({ ...formData, price: parseInt(e.target.value) })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                        min="0"
+                        required
+                      />
+                    </div>
+                  </div>
+                ) : (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      費用 (積分) <span className="text-red-500">*</span>
+                      每堂費用 (積分) <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="number"
-                      value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: parseInt(e.target.value) })}
+                      value={formData.pricePerSession}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          pricePerSession: parseInt(e.target.value, 10) || 0,
+                        })
+                      }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                       min="0"
                       required
                     />
+                    <p className="mt-1 text-xs text-gray-500">
+                      客人實付＝每堂費用 × 所選堂數 × 人數
+                    </p>
                   </div>
-                </div>
+                )}
 
-                {/* 時間設置：截止獨立一行；開始／結束並列，避免 datetime-local 被擠壓截斷 */}
+                {/* 時間設置 */}
                 <div className="space-y-4">
                   <div className="w-full min-w-0">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1903,48 +2060,228 @@ const ActivityManagement: React.FC = () => {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <p className="text-xs text-gray-500 md:col-span-2 -mt-1 mb-0">
-                      活動開始與結束時間僅限整點（分鐘為 :00），與場地預約時段一致。
-                    </p>
-                    <div className="min-w-0">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        活動開始時間 <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="datetime-local"
-                        step={3600}
-                        value={formData.startDate}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            startDate: snapDateTimeLocalToHour(e.target.value)
-                          })
-                        }
-                        className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                        required
-                      />
-                    </div>
+                  {formData.courseMode === 'single' ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <p className="text-xs text-gray-500 md:col-span-2 -mt-1 mb-0">
+                        活動開始與結束時間僅限整點（分鐘為 :00），與場地預約時段一致。
+                      </p>
+                      <div className="min-w-0">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          活動開始時間 <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="datetime-local"
+                          step={3600}
+                          value={formData.startDate}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              startDate: snapDateTimeLocalToHour(e.target.value)
+                            })
+                          }
+                          className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                          required
+                        />
+                      </div>
 
-                    <div className="min-w-0">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        活動結束時間 <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="datetime-local"
-                        step={3600}
-                        value={formData.endDate}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            endDate: snapDateTimeLocalToHour(e.target.value)
-                          })
-                        }
-                        className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                        required
-                      />
+                      <div className="min-w-0">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          活動結束時間 <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="datetime-local"
+                          step={3600}
+                          value={formData.endDate}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              endDate: snapDateTimeLocalToHour(e.target.value)
+                            })
+                          }
+                          className="w-full max-w-full min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                          required
+                        />
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="space-y-3 rounded-xl border border-violet-100 bg-violet-50/40 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-medium text-gray-900">課堂時段（至少 2 堂）</p>
+                          <p className="text-xs text-gray-500">客人可任選；成團人數達標會 WhatsApp 通知。</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-violet-700 hover:underline"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              sessionDrafts: [
+                                ...formData.sessionDrafts,
+                                {
+                                  startAt: '',
+                                  endAt: '',
+                                  maxParticipants: 10,
+                                  minToConfirm: 4,
+                                },
+                              ],
+                            })
+                          }
+                        >
+                          ＋加一堂
+                        </button>
+                      </div>
+                      {formData.sessionDrafts.map((draft, index) => (
+                        <div
+                          key={index}
+                          className="rounded-lg border border-white bg-white p-3 space-y-2 shadow-sm"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-gray-800">
+                              第 {index + 1} 堂
+                              {draft.status === 'cancelled' && (
+                                <span className="ml-2 text-xs font-normal text-red-600">已取消</span>
+                              )}
+                              {draft.status === 'confirmed' && (
+                                <span className="ml-2 text-xs font-normal text-emerald-600">已成團</span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {selectedActivity &&
+                                draft._id &&
+                                draft.status !== 'cancelled' && (
+                                  <button
+                                    type="button"
+                                    className="text-xs text-amber-700 hover:underline"
+                                    onClick={async () => {
+                                      const reason = window.prompt(
+                                        '取消此堂原因（會 WhatsApp 通知並退該堂積分）：',
+                                        '管理員取消課堂'
+                                      );
+                                      if (reason === null) return;
+                                      try {
+                                        const res = await fetch(
+                                          `${apiBaseUrl}/activities/${selectedActivity._id}/sessions/${draft._id}/cancel`,
+                                          {
+                                            method: 'POST',
+                                            headers: {
+                                              'Content-Type': 'application/json',
+                                              Authorization: `Bearer ${localStorage.getItem('token')}`,
+                                            },
+                                            body: JSON.stringify({ reason }),
+                                          }
+                                        );
+                                        const data = await res.json();
+                                        if (!res.ok) {
+                                          throw new Error(data.message || '取消失敗');
+                                        }
+                                        alert(data.message || '已取消課堂');
+                                        const next = [...formData.sessionDrafts];
+                                        next[index] = { ...next[index], status: 'cancelled' };
+                                        setFormData({ ...formData, sessionDrafts: next });
+                                        fetchActivities();
+                                      } catch (err: any) {
+                                        alert(err.message || '取消課堂失敗');
+                                      }
+                                    }}
+                                  >
+                                    取消此堂
+                                  </button>
+                                )}
+                              {!draft._id && formData.sessionDrafts.length > 2 && (
+                                <button
+                                  type="button"
+                                  className="text-xs text-red-600 hover:underline"
+                                  onClick={() =>
+                                    setFormData({
+                                      ...formData,
+                                      sessionDrafts: formData.sessionDrafts.filter((_, i) => i !== index),
+                                    })
+                                  }
+                                >
+                                  移除
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            <input
+                              type="datetime-local"
+                              step={3600}
+                              value={draft.startAt}
+                              disabled={draft.status === 'cancelled'}
+                              onChange={(e) => {
+                                const next = [...formData.sessionDrafts];
+                                next[index] = {
+                                  ...next[index],
+                                  startAt: snapDateTimeLocalToHour(e.target.value),
+                                };
+                                setFormData({ ...formData, sessionDrafts: next });
+                              }}
+                              className="w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
+                              required={draft.status !== 'cancelled'}
+                            />
+                            <input
+                              type="datetime-local"
+                              step={3600}
+                              value={draft.endAt}
+                              disabled={draft.status === 'cancelled'}
+                              onChange={(e) => {
+                                const next = [...formData.sessionDrafts];
+                                next[index] = {
+                                  ...next[index],
+                                  endAt: snapDateTimeLocalToHour(e.target.value),
+                                };
+                                setFormData({ ...formData, sessionDrafts: next });
+                              }}
+                              className="w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
+                              required={draft.status !== 'cancelled'}
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="text-xs text-gray-600">
+                              名額
+                              <input
+                                type="number"
+                                min={1}
+                                max={100}
+                                value={draft.maxParticipants}
+                                disabled={draft.status === 'cancelled'}
+                                onChange={(e) => {
+                                  const next = [...formData.sessionDrafts];
+                                  next[index] = {
+                                    ...next[index],
+                                    maxParticipants: parseInt(e.target.value, 10) || 1,
+                                  };
+                                  setFormData({ ...formData, sessionDrafts: next });
+                                }}
+                                className="mt-1 w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
+                              />
+                            </label>
+                            <label className="text-xs text-gray-600">
+                              成團人數
+                              <input
+                                type="number"
+                                min={1}
+                                max={100}
+                                value={draft.minToConfirm}
+                                disabled={draft.status === 'cancelled'}
+                                onChange={(e) => {
+                                  const next = [...formData.sessionDrafts];
+                                  next[index] = {
+                                    ...next[index],
+                                    minToConfirm: parseInt(e.target.value, 10) || 1,
+                                  };
+                                  setFormData({ ...formData, sessionDrafts: next });
+                                }}
+                                className="mt-1 w-full px-2 py-1.5 border border-gray-300 rounded-lg text-sm disabled:bg-gray-100"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* 活動要求 */}

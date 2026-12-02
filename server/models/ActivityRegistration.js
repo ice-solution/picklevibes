@@ -21,6 +21,21 @@ const activityRegistrationSchema = new mongoose.Schema({
     type: Number,
     required: true
   },
+  /** 多分堂：所選 session _id 列表；單次活動為 [] */
+  selectedSessionIds: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+    },
+  ],
+  /** 每堂分攤金額（= pricePerSession × participantCount），取消課堂時按此退款 */
+  sessionCharges: [
+    {
+      sessionId: { type: mongoose.Schema.Types.ObjectId, required: true },
+      amount: { type: Number, required: true, min: 0 },
+      refunded: { type: Boolean, default: false },
+      refundedAt: { type: Date, default: null },
+    },
+  ],
   contactInfo: {
     email: {
       type: String,
@@ -75,8 +90,11 @@ activityRegistrationSchema.virtual('canCancel').get(function() {
          now < this.activity?.registrationDeadline;
 });
 
-// 中間件：計算總費用
+// 中間件：單次活動自動計費；多分堂由 API 寫入 totalCost／sessionCharges
 activityRegistrationSchema.pre('save', async function(next) {
+  if (Array.isArray(this.selectedSessionIds) && this.selectedSessionIds.length > 0) {
+    return next();
+  }
   if (this.isModified('participantCount') || this.isNew) {
     const Activity = mongoose.model('Activity');
     const activity = await Activity.findById(this.activity);

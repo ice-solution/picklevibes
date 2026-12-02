@@ -1,18 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { 
-  CalendarIcon, 
-  MapPinIcon, 
-  UsersIcon, 
+import {
+  CalendarIcon,
+  MapPinIcon,
+  UsersIcon,
   CurrencyDollarIcon,
   ArrowLeftIcon,
   ExclamationTriangleIcon,
-  CheckCircleIcon
+  CheckCircleIcon,
 } from '@heroicons/react/24/outline';
 import RedeemCodeInput from '../components/Common/RedeemCodeInput';
+
+interface ActivitySession {
+  _id: string;
+  startAt: string;
+  endAt: string;
+  maxParticipants: number;
+  minToConfirm?: number;
+  currentParticipants?: number;
+  availableSpots?: number;
+  status?: 'open' | 'confirmed' | 'cancelled';
+}
 
 interface Activity {
   _id: string;
@@ -22,6 +33,9 @@ interface Activity {
   maxParticipants: number;
   currentParticipants: number;
   price: number;
+  pricePerSession?: number | null;
+  courseMode?: 'single' | 'multi_session';
+  sessions?: ActivitySession[];
   startDate: string;
   endDate: string;
   registrationDeadline: string;
@@ -60,14 +74,38 @@ const ActivityRegister: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [redeemData, setRedeemData] = useState<any>(null);
+  const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const [registrationData, setRegistrationData] = useState<RegistrationForm>({
     participantCount: 1,
     contactInfo: {
       email: user?.email || '',
-      phone: user?.phone || ''
+      phone: user?.phone || '',
     },
-    notes: ''
+    notes: '',
   });
+
+  const isMulti = activity?.courseMode === 'multi_session';
+  const unitPrice = isMulti
+    ? Number(activity?.pricePerSession ?? activity?.price ?? 0)
+    : Number(activity?.price ?? 0);
+
+  const openSessions = useMemo(() => {
+    if (!activity?.sessions) return [];
+    return activity.sessions.filter((s) => s.status !== 'cancelled');
+  }, [activity]);
+
+  const maxParticipantsSelectable = useMemo(() => {
+    if (!activity) return 1;
+    if (!isMulti) {
+      return Math.min(10, Math.max(1, activity.availableSpots || 1));
+    }
+    if (selectedSessionIds.length === 0) return 10;
+    const spots = selectedSessionIds.map((sid) => {
+      const s = openSessions.find((x) => x._id === sid);
+      return s?.availableSpots ?? Math.max(0, (s?.maxParticipants || 0) - (s?.currentParticipants || 0));
+    });
+    return Math.min(10, Math.max(1, Math.min(...spots)));
+  }, [activity, isMulti, selectedSessionIds, openSessions]);
 
   useEffect(() => {
     if (!user) {
@@ -80,19 +118,34 @@ const ActivityRegister: React.FC = () => {
     }
   }, [id, user, navigate]);
 
+  useEffect(() => {
+    if (registrationData.participantCount > maxParticipantsSelectable) {
+      setRegistrationData((prev) => ({
+        ...prev,
+        participantCount: maxParticipantsSelectable,
+      }));
+    }
+  }, [maxParticipantsSelectable, registrationData.participantCount]);
+
   const fetchActivityDetail = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}`);
-      
+      const response = await fetch(
+        `${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`,
+          },
+        }
+      );
+
       if (!response.ok) {
         throw new Error(t('activityRegister.errors.activityNotFound'));
       }
-      
+
       const data = await response.json();
       setActivity(data);
-      
-      // 檢查是否可以報名
+
       if (!data.canRegister) {
         if (data.isExpired) {
           setError(t('activityRegister.errors.cannotRegister.expired'));
@@ -102,8 +155,8 @@ const ActivityRegister: React.FC = () => {
           setError(t('activityRegister.errors.cannotRegister.general'));
         }
       }
-    } catch (error: any) {
-      setError(error.message);
+    } catch (err: any) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -112,33 +165,54 @@ const ActivityRegister: React.FC = () => {
   const handleInputChange = (field: string, value: any) => {
     if (field.includes('.')) {
       const [parent, child] = field.split('.');
-      setRegistrationData(prev => ({
+      setRegistrationData((prev) => ({
         ...prev,
         [parent]: {
           ...(prev[parent as keyof RegistrationForm] as object),
-          [child]: value
-        }
+          [child]: value,
+        },
       }));
     } else {
-      setRegistrationData(prev => ({
+      setRegistrationData((prev) => ({
         ...prev,
-        [field]: value
+        [field]: value,
       }));
     }
   };
 
+  const toggleSession = (sessionId: string) => {
+    setSelectedSessionIds((prev) =>
+      prev.includes(sessionId) ? prev.filter((id) => id !== sessionId) : [...prev, sessionId]
+    );
+    setRedeemData(null);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!activity) return;
 
-    // 驗證表單
     if (registrationData.participantCount < 1) {
       setError(t('activityRegister.errors.participantsMin'));
       return;
     }
 
-    if (registrationData.participantCount > activity.availableSpots) {
+    if (isMulti) {
+      if (selectedSessionIds.length === 0) {
+        setError('請至少選擇一堂課');
+        return;
+      }
+      for (const sid of selectedSessionIds) {
+        const s = openSessions.find((x) => x._id === sid);
+        const spots =
+          s?.availableSpots ??
+          Math.max(0, (s?.maxParticipants || 0) - (s?.currentParticipants || 0));
+        if (!s || registrationData.participantCount > spots) {
+          setError(`所選課堂名額不足（剩餘 ${spots} 人）`);
+          return;
+        }
+      }
+    } else if (registrationData.participantCount > activity.availableSpots) {
       setError(t('activityRegister.errors.participantsLimit', { n: activity.availableSpots }));
       return;
     }
@@ -152,17 +226,21 @@ const ActivityRegister: React.FC = () => {
       setSubmitting(true);
       setError(null);
 
-      const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          ...registrationData,
-          redeemCodeId: redeemData?.id || undefined
-        })
-      });
+      const response = await fetch(
+        `${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}/register`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token')}`,
+          },
+          body: JSON.stringify({
+            ...registrationData,
+            redeemCodeId: redeemData?.id || undefined,
+            selectedSessionIds: isMulti ? selectedSessionIds : undefined,
+          }),
+        }
+      );
 
       const data = await response.json();
 
@@ -171,14 +249,12 @@ const ActivityRegister: React.FC = () => {
       }
 
       setSuccess(true);
-      
-      // 3秒後跳轉到我的活動頁面
+
       setTimeout(() => {
         navigate('/my-activities');
       }, 3000);
-
-    } catch (error: any) {
-      setError(error.message);
+    } catch (err: any) {
+      setError(err.message);
     } finally {
       setSubmitting(false);
     }
@@ -191,11 +267,14 @@ const ActivityRegister: React.FC = () => {
       month: 'long',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
-  const baseCost = activity ? activity.price * registrationData.participantCount : 0;
+  const sessionCount = isMulti ? Math.max(selectedSessionIds.length, 0) : 1;
+  const baseCost = activity
+    ? unitPrice * registrationData.participantCount * sessionCount
+    : 0;
   const totalCost = redeemData ? redeemData.finalAmount : baseCost;
 
   if (loading) {
@@ -252,7 +331,6 @@ const ActivityRegister: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
       <div className="bg-white shadow-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
@@ -270,7 +348,6 @@ const ActivityRegister: React.FC = () => {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Activity Info */}
           <div className="lg:col-span-1">
             <motion.div
               initial={{ opacity: 0, x: -20 }}
@@ -278,40 +355,49 @@ const ActivityRegister: React.FC = () => {
               className="bg-white rounded-xl shadow-lg p-6 sticky top-8"
             >
               <h2 className="text-xl font-bold text-gray-900 mb-4">{activity?.title}</h2>
-              
+
               <div className="space-y-3">
-                <div className="flex items-center text-sm text-gray-600">
-                  <CalendarIcon className="h-4 w-4 mr-2" />
-                  <span>{formatDate(activity?.startDate || '')}</span>
-                </div>
+                {!isMulti && (
+                  <div className="flex items-center text-sm text-gray-600">
+                    <CalendarIcon className="h-4 w-4 mr-2" />
+                    <span>{formatDate(activity?.startDate || '')}</span>
+                  </div>
+                )}
                 <div className="flex items-center text-sm text-gray-600">
                   <MapPinIcon className="h-4 w-4 mr-2" />
                   <span>{activity?.location}</span>
                 </div>
-                <div className="flex items-center text-sm text-gray-600">
-                  <UsersIcon className="h-4 w-4 mr-2" />
-                  <span>
-                    {activity?.totalRegistered}/{activity?.maxParticipants} {t('common.people')}
-                  </span>
-                </div>
+                {!isMulti && (
+                  <div className="flex items-center text-sm text-gray-600">
+                    <UsersIcon className="h-4 w-4 mr-2" />
+                    <span>
+                      {activity?.totalRegistered}/{activity?.maxParticipants} {t('common.people')}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center text-sm text-gray-600">
                   <CurrencyDollarIcon className="h-4 w-4 mr-2" />
-                  <span>{t('activityRegister.sidebar.pointsPerPerson', { n: activity?.price })}</span>
+                  <span>
+                    {isMulti
+                      ? `每堂 ${unitPrice} 積分／人`
+                      : t('activityRegister.sidebar.pointsPerPerson', { n: activity?.price })}
+                  </span>
                 </div>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">{t('activityRegister.sidebar.remaining')}:</span>
-                  <span className="font-semibold text-gray-900">
-                    {activity?.availableSpots} {t('common.people')}
-                  </span>
+              {!isMulti && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">{t('activityRegister.sidebar.remaining')}:</span>
+                    <span className="font-semibold text-gray-900">
+                      {activity?.availableSpots} {t('common.people')}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              )}
             </motion.div>
           </div>
 
-          {/* Registration Form */}
           <div className="lg:col-span-2">
             <motion.div
               initial={{ opacity: 0, x: 20 }}
@@ -330,28 +416,99 @@ const ActivityRegister: React.FC = () => {
               )}
 
               <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Participant Count */}
+                {isMulti && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      選擇課堂 <span className="text-red-500">*</span>
+                    </label>
+                    <p className="text-xs text-gray-500 mb-3">
+                      可任選一堂或多堂；費用＝每堂 × 堂數 × 人數
+                    </p>
+                    <div className="space-y-2">
+                      {openSessions.map((session) => {
+                        const spots =
+                          session.availableSpots ??
+                          Math.max(
+                            0,
+                            (session.maxParticipants || 0) - (session.currentParticipants || 0)
+                          );
+                        const disabled = spots < 1;
+                        const checked = selectedSessionIds.includes(session._id);
+                        return (
+                          <label
+                            key={session._id}
+                            className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${
+                              checked
+                                ? 'border-primary-500 bg-primary-50'
+                                : disabled
+                                  ? 'border-gray-100 bg-gray-50 opacity-60 cursor-not-allowed'
+                                  : 'border-gray-200 hover:border-primary-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="mt-1"
+                              checked={checked}
+                              disabled={disabled}
+                              onChange={() => toggleSession(session._id)}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium text-gray-900">
+                                {formatDate(session.startAt)} –{' '}
+                                {new Date(session.endAt).toLocaleTimeString(
+                                  i18n.language?.toLowerCase().startsWith('en') ? 'en-US' : 'zh-TW',
+                                  { hour: '2-digit', minute: '2-digit' }
+                                )}
+                              </div>
+                              <div className="text-xs text-gray-500 mt-0.5">
+                                剩餘 {spots} 位
+                                {session.status === 'confirmed' ? ' · 已成團' : ''}
+                                {session.minToConfirm
+                                  ? ` · 成團 ${session.minToConfirm} 人`
+                                  : ''}
+                              </div>
+                            </div>
+                            <div className="text-sm font-semibold text-gray-800 whitespace-nowrap">
+                              {unitPrice} 積分／人
+                            </div>
+                          </label>
+                        );
+                      })}
+                      {openSessions.length === 0 && (
+                        <p className="text-sm text-gray-500">暫無可選課堂</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     {t('activityRegister.form.participantCount')} <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={registrationData.participantCount}
-                    onChange={(e) => handleInputChange('participantCount', parseInt(e.target.value))}
+                    onChange={(e) =>
+                      handleInputChange('participantCount', parseInt(e.target.value, 10))
+                    }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                   >
-                    {Array.from({ length: Math.min(10, activity?.availableSpots || 1) }, (_, i) => i + 1).map(num => (
-                      <option key={num} value={num}>
-                        {num} {t('common.people')}
-                      </option>
-                    ))}
+                    {Array.from({ length: maxParticipantsSelectable }, (_, i) => i + 1).map(
+                      (num) => (
+                        <option key={num} value={num}>
+                          {num} {t('common.people')}
+                        </option>
+                      )
+                    )}
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
-                    {t('activityRegister.form.maxSelectable', { n: Math.min(10, activity?.availableSpots || 1) })}
+                    {isMulti && selectedSessionIds.length === 0
+                      ? '請先選擇課堂，再確認可報名人數'
+                      : t('activityRegister.form.maxSelectable', {
+                          n: maxParticipantsSelectable,
+                        })}
                   </p>
                 </div>
 
-                {/* Contact Info */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -381,7 +538,6 @@ const ActivityRegister: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Notes */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     {t('activityRegister.form.notes')}
@@ -399,7 +555,6 @@ const ActivityRegister: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Redeem Code */}
                 <RedeemCodeInput
                   amount={baseCost}
                   orderType="activity"
@@ -408,14 +563,27 @@ const ActivityRegister: React.FC = () => {
                   restrictedCode="activity"
                 />
 
-                {/* Cost Summary */}
                 <div className="bg-gray-50 rounded-lg p-4">
                   <h3 className="font-semibold text-gray-900 mb-3">{t('activityRegister.cost.title')}</h3>
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">{t('activityRegister.cost.unitPrice')}:</span>
-                      <span className="text-gray-900">{t('activityRegister.sidebar.pointsPerPerson', { n: activity?.price })}</span>
+                      <span className="text-gray-600">
+                        {isMulti ? '每堂單價：' : `${t('activityRegister.cost.unitPrice')}:`}
+                      </span>
+                      <span className="text-gray-900">
+                        {isMulti
+                          ? `${unitPrice} 積分／人`
+                          : t('activityRegister.sidebar.pointsPerPerson', {
+                              n: activity?.price,
+                            })}
+                      </span>
                     </div>
+                    {isMulti && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">已選堂數：</span>
+                        <span className="text-gray-900">{sessionCount} 堂</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600">{t('activityRegister.cost.peopleCount')}:</span>
                       <span className="text-gray-900">
@@ -449,7 +617,6 @@ const ActivityRegister: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Submit Button */}
                 <div className="flex space-x-4">
                   <Link
                     to={`/activities/${id}`}
@@ -459,7 +626,11 @@ const ActivityRegister: React.FC = () => {
                   </Link>
                   <button
                     type="submit"
-                    disabled={submitting || !activity?.canRegister}
+                    disabled={
+                      submitting ||
+                      !activity?.canRegister ||
+                      (isMulti && selectedSessionIds.length === 0)
+                    }
                     className="flex-1 flex items-center justify-center px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
                   >
                     {submitting

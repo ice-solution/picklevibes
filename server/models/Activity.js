@@ -37,6 +37,43 @@ const activitySchema = new mongoose.Schema({
     required: [true, '費用為必填項目'],
     min: [0, '費用不能為負數']
   },
+  /**
+   * single = 舊單次活動（預設，唔郁舊 data）
+   * multi_session = 多分堂課程（任選 N 堂 × 每堂價 × 人數）
+   */
+  courseMode: {
+    type: String,
+    enum: ['single', 'multi_session'],
+    default: 'single',
+    index: true,
+  },
+  /** multi_session 時每堂單價（積分）；single 時可空，用 price */
+  pricePerSession: {
+    type: Number,
+    default: null,
+    min: [0, '每堂費用不能為負數'],
+  },
+  /**
+   * 多分堂時段；舊活動 sessions 為 []
+   * currentParticipants = 該堂已報「人數」合計（含帶人）
+   */
+  sessions: [
+    {
+      startAt: { type: Date, required: true },
+      endAt: { type: Date, required: true },
+      maxParticipants: { type: Number, required: true, min: 1, max: 100 },
+      minToConfirm: { type: Number, required: true, min: 1, max: 100 },
+      currentParticipants: { type: Number, default: 0, min: 0 },
+      status: {
+        type: String,
+        enum: ['open', 'confirmed', 'cancelled'],
+        default: 'open',
+      },
+      confirmedAt: { type: Date, default: null },
+      cancelledAt: { type: Date, default: null },
+      cancelReason: { type: String, trim: true, default: '' },
+    },
+  ],
   startDate: {
     type: Date,
     required: [true, '活動開始時間為必填項目']

@@ -24,6 +24,17 @@ const InstagramIcon: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
+interface ActivitySession {
+  _id: string;
+  startAt: string;
+  endAt: string;
+  maxParticipants: number;
+  minToConfirm?: number;
+  currentParticipants?: number;
+  availableSpots?: number;
+  status?: 'open' | 'confirmed' | 'cancelled';
+}
+
 interface Activity {
   _id: string;
   title: string;
@@ -32,6 +43,9 @@ interface Activity {
   maxParticipants: number;
   currentParticipants: number;
   price: number;
+  pricePerSession?: number | null;
+  courseMode?: 'single' | 'multi_session';
+  sessions?: ActivitySession[];
   startDate: string;
   endDate: string;
   registrationDeadline: string;
@@ -386,9 +400,17 @@ const ActivityDetail: React.FC = () => {
                   <CalendarIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
                   <div>
                     <h3 className="font-semibold text-gray-900">{t('activityDetail.labels.time')}</h3>
-                    <p className="text-gray-600">
-                      {formatDate(activity.startDate)} - {formatDate(activity.endDate)}
-                    </p>
+                    {activity.courseMode === 'multi_session' ? (
+                      <p className="text-gray-600">
+                        多分堂課程 · 共{' '}
+                        {(activity.sessions || []).filter((s) => s.status !== 'cancelled').length}{' '}
+                        堂可選
+                      </p>
+                    ) : (
+                      <p className="text-gray-600">
+                        {formatDate(activity.startDate)} - {formatDate(activity.endDate)}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -400,18 +422,20 @@ const ActivityDetail: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-start">
-                  <UsersIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
-                  <div>
-                    <h3 className="font-semibold text-gray-900">{t('activityDetail.labels.limit')}</h3>
-                    <p className="text-gray-600">
-                      {activity.totalRegistered}/{activity.maxParticipants} {t('common.people')}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {t('activityDetail.labels.spots', { n: activity.availableSpots })}
-                    </p>
+                {activity.courseMode !== 'multi_session' && (
+                  <div className="flex items-start">
+                    <UsersIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
+                    <div>
+                      <h3 className="font-semibold text-gray-900">{t('activityDetail.labels.limit')}</h3>
+                      <p className="text-gray-600">
+                        {activity.totalRegistered}/{activity.maxParticipants} {t('common.people')}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {t('activityDetail.labels.spots', { n: activity.availableSpots })}
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="space-y-4">
@@ -419,7 +443,11 @@ const ActivityDetail: React.FC = () => {
                   <CurrencyDollarIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
                   <div>
                     <h3 className="font-semibold text-gray-900">{t('activityDetail.labels.fee')}</h3>
-                    <p className="text-gray-600">{t('activityRegister.sidebar.pointsPerPerson', { n: activity.price })}</p>
+                    <p className="text-gray-600">
+                      {activity.courseMode === 'multi_session'
+                        ? `每堂 ${activity.pricePerSession ?? activity.price} 積分／人（可任選堂數）`
+                        : t('activityRegister.sidebar.pointsPerPerson', { n: activity.price })}
+                    </p>
                   </div>
                 </div>
 
@@ -458,21 +486,60 @@ const ActivityDetail: React.FC = () => {
               </div>
             </div>
 
-            {/* Progress Bar */}
-            <div className="mb-8">
-              <div className="flex justify-between text-sm text-gray-600 mb-2">
-                <span>{t('activityDetail.labels.progress')}</span>
-                <span>{t('activityDetail.labels.spots', { n: activity.availableSpots })}</span>
+            {activity.courseMode === 'multi_session' &&
+              Array.isArray(activity.sessions) &&
+              activity.sessions.length > 0 && (
+                <div className="mb-8">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-3">課堂時段</h3>
+                  <ul className="space-y-2">
+                    {activity.sessions
+                      .filter((s) => s.status !== 'cancelled')
+                      .map((s) => {
+                        const spots =
+                          s.availableSpots ??
+                          Math.max(
+                            0,
+                            (s.maxParticipants || 0) - (s.currentParticipants || 0)
+                          );
+                        return (
+                          <li
+                            key={s._id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-sm"
+                          >
+                            <span className="text-gray-800">
+                              {formatDate(s.startAt)} –{' '}
+                              {new Date(s.endAt).toLocaleTimeString(
+                                i18n.language?.toLowerCase().startsWith('en')
+                                  ? 'en-US'
+                                  : 'zh-TW',
+                                { hour: '2-digit', minute: '2-digit' }
+                              )}
+                              {s.status === 'confirmed' ? ' · 已成團' : ''}
+                            </span>
+                            <span className="text-gray-500">剩餘 {spots} 位</span>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </div>
+              )}
+
+            {activity.courseMode !== 'multi_session' && (
+              <div className="mb-8">
+                <div className="flex justify-between text-sm text-gray-600 mb-2">
+                  <span>{t('activityDetail.labels.progress')}</span>
+                  <span>{t('activityDetail.labels.spots', { n: activity.availableSpots })}</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-3">
+                  <div
+                    className="bg-primary-600 h-3 rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.min(100, (activity.totalRegistered / activity.maxParticipants) * 100)}%`,
+                    }}
+                  ></div>
+                </div>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-3">
-                <div
-                  className="bg-primary-600 h-3 rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, (activity.totalRegistered / activity.maxParticipants) * 100)}%`
-                  }}
-                ></div>
-              </div>
-            </div>
+            )}
 
             {/* Requirements */}
             {activity.requirements && (

@@ -17,6 +17,15 @@ const {
   buildActivityListSortStages,
   withActivityPinFields,
 } = require('../utils/activityPin');
+const {
+  isMultiSession,
+  sessionUnitPrice,
+  validateMultiSessionPayload,
+  normalizeSessionsFromBody,
+  maybeConfirmSessionsAfterRegistration,
+  cancelActivitySession,
+  recountSessionParticipants,
+} = require('../services/activityCourseService');
 
 const router = express.Router();
 const Store = require('../models/Store');
@@ -911,35 +920,68 @@ router.get('/:id', async (req, res) => {
     });
     
     const totalRegistered = registrations.reduce((sum, reg) => sum + reg.participantCount, 0);
-    
+
     // 檢查當前用戶是否已報名 - 使用參加者列表對比
     let userRegistration = null;
     if (req.user) {
-      // 從參加者列表中查找當前用戶
       const userReg = registrations.find(reg => reg.user.toString() === req.user.id);
       if (userReg) {
         userRegistration = {
           id: userReg._id,
           participantCount: userReg.participantCount,
           totalCost: userReg.totalCost,
+          selectedSessionIds: userReg.selectedSessionIds,
           createdAt: userReg.createdAt
         };
       }
     }
-    
+
+    const obj = activity.toObject();
+    const multi = isMultiSession(activity);
+    const sessionsView = (obj.sessions || []).map((s) => ({
+      ...s,
+      availableSpots: Math.max(
+        0,
+        Number(s.maxParticipants || 0) - Number(s.currentParticipants || 0)
+      ),
+      label: undefined,
+    }));
+
+    const anyOpenSession = sessionsView.some(
+      (s) => s.status !== 'cancelled' && s.availableSpots > 0
+    );
+    const canRegisterMulti =
+      multi &&
+      activity.isActive &&
+      activity.status !== 'cancelled' &&
+      new Date() < activity.registrationDeadline &&
+      anyOpenSession &&
+      !userRegistration;
+
     res.json({
-      ...activity.toObject(),
+      ...obj,
+      sessions: sessionsView,
+      pricePerSession: multi ? sessionUnitPrice(activity) : obj.pricePerSession,
       totalRegistered,
-      availableSpots: activity.maxParticipants - totalRegistered,
-      userRegistration: userRegistration ? {
-        id: userRegistration._id,
-        participantCount: userRegistration.participantCount,
-        totalCost: userRegistration.totalCost,
-        createdAt: userRegistration.createdAt
-      } : null,
-      canRegister: activity.canRegister,
-      isExpired: activity.isExpired,
-      isFull: activity.isFull
+      availableSpots: multi
+        ? Math.max(...sessionsView.map((s) => s.availableSpots), 0)
+        : activity.maxParticipants - totalRegistered,
+      canRegister: multi
+        ? canRegisterMulti
+        : Boolean(activity.canRegister) && !userRegistration,
+      userRegistration: userRegistration
+        ? {
+            id: userRegistration.id,
+            participantCount: userRegistration.participantCount,
+            totalCost: userRegistration.totalCost,
+            selectedSessionIds: userRegistration.selectedSessionIds,
+            createdAt: userRegistration.createdAt,
+          }
+        : null,
+      isExpired: multi
+        ? new Date() > activity.registrationDeadline
+        : activity.isExpired,
+      isFull: multi ? !anyOpenSession : activity.isFull,
     });
   } catch (error) {
     console.error('獲取活動詳情錯誤:', error);
@@ -1033,6 +1075,9 @@ router.post('/', [
       coaches
     } = req.body;
 
+    const courseMode =
+      req.body.courseMode === 'multi_session' ? 'multi_session' : 'single';
+
     // 處理教練 ID 陣列 - 支援 FormData 陣列格式
     let coachIds = [];
     if (coaches) {
@@ -1064,22 +1109,50 @@ router.post('/', [
       ? `/uploads/activities/${req.activityImages.thumbFilename}`
       : null;
 
-    // 驗證時間邏輯 - 使用 parseLocalDateTime 正確處理時區
-    const now = new Date();
-    const start = parseLocalDateTime(snapActivityStartEndToHourLocalString(startDate));
-    const end = parseLocalDateTime(snapActivityStartEndToHourLocalString(endDate));
     const deadline = parseLocalDateTime(registrationDeadline);
+    let start;
+    let end;
+    let sessions = [];
+    let pricePerSession = null;
+    let resolvedPrice = Number(price);
+    let resolvedMaxParticipants = Number(maxParticipants);
 
-    if (deadline >= start) {
-      return res.status(400).json({ 
-        message: '報名截止時間必須早於活動開始時間' 
-      });
-    }
+    if (courseMode === 'multi_session') {
+      const rawSessions = normalizeSessionsFromBody(req.body.sessions);
+      sessions = rawSessions.map((s) => ({
+        ...s,
+        startAt: parseLocalDateTime(snapActivityStartEndToHourLocalString(s.startAt)),
+        endAt: parseLocalDateTime(snapActivityStartEndToHourLocalString(s.endAt)),
+      }));
+      pricePerSession = Number(req.body.pricePerSession);
+      const sessionErr = validateMultiSessionPayload(sessions, pricePerSession);
+      if (sessionErr) {
+        return res.status(400).json({ message: sessionErr });
+      }
+      start = new Date(Math.min(...sessions.map((s) => s.startAt.getTime())));
+      end = new Date(Math.max(...sessions.map((s) => s.endAt.getTime())));
+      resolvedPrice = pricePerSession;
+      resolvedMaxParticipants = Math.max(...sessions.map((s) => s.maxParticipants));
+      if (!(deadline instanceof Date) || Number.isNaN(deadline.getTime()) || deadline >= start) {
+        return res.status(400).json({
+          message: '報名截止時間必須早於第一堂開始時間',
+        });
+      }
+    } else {
+      start = parseLocalDateTime(snapActivityStartEndToHourLocalString(startDate));
+      end = parseLocalDateTime(snapActivityStartEndToHourLocalString(endDate));
 
-    if (start >= end) {
-      return res.status(400).json({ 
-        message: '活動開始時間必須早於結束時間' 
-      });
+      if (deadline >= start) {
+        return res.status(400).json({
+          message: '報名截止時間必須早於活動開始時間',
+        });
+      }
+
+      if (start >= end) {
+        return res.status(400).json({
+          message: '活動開始時間必須早於結束時間',
+        });
+      }
     }
 
     const venueHoldMode =
@@ -1097,8 +1170,8 @@ router.post('/', [
       location,
     });
 
-    // 店鋪管理地址：只做衝突檢查，不 hold 場；有衝突需 admin confirm
-    if (storeVenue) {
+    // 多分堂暫唔做場地衝突檢查（產品：唔預留場）
+    if (storeVenue && courseMode !== 'multi_session') {
       if (venueHoldMode === 'single_court' && !venueHoldCourtIds.length) {
         return res.status(400).json({ message: '請至少選擇一個要檢查的場地' });
       }
@@ -1128,8 +1201,11 @@ router.post('/', [
       description,
       poster: posterPath,
       posterThumb: posterThumbPath,
-      maxParticipants,
-      price,
+      maxParticipants: resolvedMaxParticipants,
+      price: resolvedPrice,
+      courseMode,
+      pricePerSession: courseMode === 'multi_session' ? pricePerSession : null,
+      sessions: courseMode === 'multi_session' ? sessions : [],
       startDate: start,
       endDate: end,
       registrationDeadline: deadline,
@@ -1148,8 +1224,7 @@ router.post('/', [
 
     await activity.save();
 
-    // 不建立 activity_hold 預約
-    console.log(`🎯 管理員創建新活動: ${activity.title} (${activity._id})`);
+    console.log(`🎯 管理員創建新活動: ${activity.title} (${activity._id}) mode=${courseMode}`);
 
     res.status(201).json({
       message: '活動創建成功',
@@ -1182,7 +1257,7 @@ router.post('/:id/register', [
       });
     }
 
-    const { participantCount, contactInfo, notes, redeemCodeId } = req.body;
+    const { participantCount, contactInfo, notes, redeemCodeId, selectedSessionIds } = req.body;
     const activityId = req.params.id;
     const userId = req.user.id;
 
@@ -1192,15 +1267,14 @@ router.post('/:id/register', [
       return res.status(404).json({ message: '活動不存在' });
     }
 
-    // 檢查活動是否可報名
-    if (!activity.canRegister) {
-      if (activity.isExpired) {
-        return res.status(400).json({ message: '活動報名已截止' });
-      }
-      if (activity.isFull) {
-        return res.status(400).json({ message: '活動人數已滿' });
-      }
+    const multi = isMultiSession(activity);
+    const now = new Date();
+
+    if (!activity.isActive || activity.status === 'cancelled') {
       return res.status(400).json({ message: '活動不可報名' });
+    }
+    if (now > activity.registrationDeadline) {
+      return res.status(400).json({ message: '活動報名已截止' });
     }
 
     // 檢查用戶是否已報名
@@ -1213,23 +1287,74 @@ router.post('/:id/register', [
       return res.status(400).json({ message: '您已經報名此活動' });
     }
 
-    // 檢查剩餘名額
-    const currentRegistrations = await ActivityRegistration.find({
-      activity: activityId,
-      status: 'registered'
-    });
+    let selectedIds = [];
+    let sessionCharges = [];
+    let baseCost = 0;
 
-    const totalRegistered = currentRegistrations.reduce((sum, reg) => sum + reg.participantCount, 0);
-    const availableSpots = activity.maxParticipants - totalRegistered;
+    if (multi) {
+      selectedIds = Array.isArray(selectedSessionIds)
+        ? selectedSessionIds.map(String)
+        : [];
+      if (!selectedIds.length) {
+        return res.status(400).json({ message: '請至少選擇一堂課' });
+      }
+      const uniqueIds = [...new Set(selectedIds)];
+      if (uniqueIds.length !== selectedIds.length) {
+        return res.status(400).json({ message: '選擇的課堂有重複' });
+      }
 
-    if (participantCount > availableSpots) {
-      return res.status(400).json({ 
-        message: `人數已到上限，剩餘名額：${availableSpots}人` 
+      const unit = sessionUnitPrice(activity);
+      for (const sid of uniqueIds) {
+        const session = (activity.sessions || []).id(sid);
+        if (!session) {
+          return res.status(400).json({ message: '所選課堂無效' });
+        }
+        if (session.status === 'cancelled') {
+          return res.status(400).json({ message: '所選課堂已取消，請重新選擇' });
+        }
+        const remaining =
+          Number(session.maxParticipants) - Number(session.currentParticipants || 0);
+        if (participantCount > remaining) {
+          return res.status(400).json({
+            message: `課堂名額不足（剩餘 ${Math.max(0, remaining)} 人）`,
+          });
+        }
+        const amount = unit * participantCount;
+        sessionCharges.push({ sessionId: session._id, amount, refunded: false });
+        baseCost += amount;
+      }
+      selectedIds = uniqueIds;
+    } else {
+      if (!activity.canRegister) {
+        if (activity.isExpired) {
+          return res.status(400).json({ message: '活動報名已截止' });
+        }
+        if (activity.isFull) {
+          return res.status(400).json({ message: '活動人數已滿' });
+        }
+        return res.status(400).json({ message: '活動不可報名' });
+      }
+
+      const currentRegistrations = await ActivityRegistration.find({
+        activity: activityId,
+        status: 'registered'
       });
+
+      const totalRegistered = currentRegistrations.reduce(
+        (sum, reg) => sum + reg.participantCount,
+        0
+      );
+      const availableSpots = activity.maxParticipants - totalRegistered;
+
+      if (participantCount > availableSpots) {
+        return res.status(400).json({
+          message: `人數已到上限，剩餘名額：${availableSpots}人`,
+        });
+      }
+
+      baseCost = activity.price * participantCount;
     }
 
-    // 計算總費用
-    const baseCost = activity.price * participantCount;
     let totalCost = baseCost;
     let discountAmount = 0;
     let redeemCode = null;
@@ -1242,20 +1367,17 @@ router.post('/:id/register', [
         return res.status(400).json({ message: '兌換碼無效或已過期' });
       }
 
-      // 檢查適用範圍（僅以此為準）
       if (!redeemCode.applicableTypes.includes('all') && 
           !redeemCode.applicableTypes.includes('activity')) {
         return res.status(400).json({ message: '此兌換碼不適用於活動報名' });
       }
 
-      // 檢查最低消費金額
       if (baseCost < redeemCode.minAmount) {
         return res.status(400).json({ 
           message: `此兌換碼需要最低消費 HK$${redeemCode.minAmount}` 
         });
       }
 
-      // 檢查用戶是否可以使用
       const userUsageCount = await RedeemUsage.countDocuments({
         redeemCode: redeemCodeId,
         user: userId
@@ -1265,12 +1387,10 @@ router.post('/:id/register', [
         return res.status(400).json({ message: '您已超過此兌換碼的使用次數限制' });
       }
 
-      // 計算折扣
       discountAmount = redeemCode.calculateDiscount(baseCost);
       totalCost = baseCost - discountAmount;
     }
 
-    // 檢查用戶積分餘額
     const userBalance = await UserBalance.findOne({ user: userId });
     if (!userBalance || userBalance.balance < totalCost) {
       return res.status(400).json({ 
@@ -1278,14 +1398,12 @@ router.post('/:id/register', [
       });
     }
 
-    // 扣除積分並記錄交易
     await userBalance.deductBalance(
       totalCost,
       `活動報名 - ${activity.title}${discountAmount > 0 ? ` (已使用兌換碼，折扣 ${discountAmount} 積分)` : ''}`,
       null
     );
 
-    // 如果使用了兌換碼，記錄使用並更新統計
     if (redeemCode && discountAmount > 0) {
       await consumeRedeemCodeOnce({
         redeemCodeId,
@@ -1300,23 +1418,35 @@ router.post('/:id/register', [
       });
     }
 
-    // 創建報名記錄
     const registration = new ActivityRegistration({
       activity: activityId,
       user: userId,
       participantCount,
       totalCost,
       contactInfo,
-      notes
+      notes,
+      selectedSessionIds: multi ? selectedIds : [],
+      sessionCharges: multi ? sessionCharges : [],
     });
 
     await registration.save();
 
-    // 更新活動當前報名人數
-    activity.currentParticipants = totalRegistered + participantCount;
-    await activity.save();
+    if (multi) {
+      await recountSessionParticipants(activityId);
+      await maybeConfirmSessionsAfterRegistration(activityId, selectedIds);
+    } else {
+      const currentRegistrations = await ActivityRegistration.find({
+        activity: activityId,
+        status: 'registered',
+      });
+      const totalRegistered = currentRegistrations.reduce(
+        (sum, reg) => sum + reg.participantCount,
+        0
+      );
+      activity.currentParticipants = totalRegistered;
+      await activity.save();
+    }
 
-    // 發送報名確認電郵
     try {
       const activityData = activity.toObject ? activity.toObject() : activity;
       const registrationData = {
@@ -1325,6 +1455,7 @@ router.post('/:id/register', [
         totalCost,
         contactInfo,
         notes,
+        selectedSessionIds: registration.selectedSessionIds,
         createdAt: registration.createdAt
       };
 
@@ -1352,6 +1483,7 @@ router.post('/:id/register', [
         totalCost,
         contactInfo,
         notes,
+        selectedSessionIds: registration.selectedSessionIds,
         createdAt: registration.createdAt
       }
     });
@@ -1359,6 +1491,29 @@ router.post('/:id/register', [
     console.error('報名活動錯誤:', error);
     res.status(500).json({ 
       message: '服務器錯誤，請稍後再試' 
+    });
+  }
+});
+
+// @route   POST /api/activities/:id/sessions/:sessionId/cancel
+// @desc    管理員取消多分堂其中一堂（WhatsApp 通知 + 退該堂積分）
+// @access  Private (Admin)
+router.post('/:id/sessions/:sessionId/cancel', [auth, adminAuth], async (req, res) => {
+  try {
+    const result = await cancelActivitySession({
+      activityId: req.params.id,
+      sessionId: req.params.sessionId,
+      adminUserId: req.user.id || req.user._id,
+      reason: req.body?.reason || '',
+    });
+    res.json({
+      message: `已取消課堂，退款 ${result.refundTotal} 積分予 ${result.refunds.length} 筆報名`,
+      ...result,
+    });
+  } catch (error) {
+    console.error('取消活動課堂錯誤:', error);
+    res.status(error.status || 500).json({
+      message: error.message || '取消課堂失敗',
     });
   }
 });
@@ -1851,6 +2006,103 @@ router.put('/:id', [
     const previousTitle = activity.title;
     const previousLocation = activity.location;
     const previousStore = activity.store;
+    const isMultiActivity = isMultiSession(activity);
+
+    // 多分堂：不可喺編輯時改 courseMode；可更新每堂價同課堂時段
+    if (updates.courseMode !== undefined) {
+      delete updates.courseMode;
+    }
+    if (isMultiActivity) {
+      if (updates.pricePerSession !== undefined) {
+        const p = Number(updates.pricePerSession);
+        if (!Number.isFinite(p) || p < 0) {
+          return res.status(400).json({ message: '請填寫每堂費用' });
+        }
+        updates.pricePerSession = p;
+        updates.price = p;
+      }
+      if (req.body.sessions !== undefined) {
+        let rawList = req.body.sessions;
+        if (typeof rawList === 'string') {
+          try {
+            rawList = JSON.parse(rawList);
+          } catch {
+            return res.status(400).json({ message: '課堂資料格式錯誤' });
+          }
+        }
+        if (!Array.isArray(rawList) || rawList.length < 2) {
+          return res.status(400).json({ message: '多分堂課程請至少保留 2 個課堂時段' });
+        }
+        const existingById = new Map(
+          (activity.sessions || []).map((s) => [String(s._id), s])
+        );
+        const nextSessions = [];
+        for (let i = 0; i < rawList.length; i += 1) {
+          const item = rawList[i] || {};
+          const start = parseLocalDateTime(
+            snapActivityStartEndToHourLocalString(String(item.startAt || ''))
+          );
+          const end = parseLocalDateTime(
+            snapActivityStartEndToHourLocalString(String(item.endAt || ''))
+          );
+          if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start >= end) {
+            return res.status(400).json({ message: `第 ${i + 1} 堂時間無效` });
+          }
+          const maxP = Number(item.maxParticipants) || 10;
+          const minC = Number(item.minToConfirm) || 1;
+          if (minC < 1 || minC > maxP) {
+            return res.status(400).json({
+              message: `第 ${i + 1} 堂成團人數須介乎 1～名額上限`,
+            });
+          }
+          const sid = item._id ? String(item._id) : '';
+          const prev = sid ? existingById.get(sid) : null;
+          if (prev) {
+            if (prev.status !== 'cancelled') {
+              prev.startAt = start;
+              prev.endAt = end;
+              prev.maxParticipants = maxP;
+              prev.minToConfirm = minC;
+            }
+            nextSessions.push(prev);
+            existingById.delete(sid);
+          } else {
+            nextSessions.push({
+              startAt: start,
+              endAt: end,
+              maxParticipants: maxP,
+              minToConfirm: minC,
+              currentParticipants: 0,
+              status: 'open',
+            });
+          }
+        }
+        // 未出現喺表單但已取消嘅課堂保留；其餘未列出嘅 open／confirmed 若有人報名亦保留
+        for (const leftover of existingById.values()) {
+          if (
+            leftover.status === 'cancelled' ||
+            Number(leftover.currentParticipants || 0) > 0
+          ) {
+            nextSessions.push(leftover);
+          }
+        }
+        nextSessions.sort(
+          (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()
+        );
+        activity.sessions = nextSessions;
+        updates.startDate = new Date(
+          Math.min(...nextSessions.map((s) => new Date(s.startAt).getTime()))
+        );
+        updates.endDate = new Date(
+          Math.max(...nextSessions.map((s) => new Date(s.endAt).getTime()))
+        );
+        updates.maxParticipants = Math.max(
+          ...nextSessions.map((s) => Number(s.maxParticipants) || 1),
+          1
+        );
+        delete updates.sessions;
+      }
+    }
 
     const effectiveLocation =
       updates.location !== undefined ? updates.location : activity.location;
@@ -1898,6 +2150,7 @@ router.put('/:id', [
       updates.venueHoldMode !== undefined || bodyHasVenueHoldCourts;
 
     if (
+      !isMultiActivity &&
       nextIsStoreVenue &&
       effectiveVenueHoldMode === 'single_court' &&
       !effectiveVenueHoldCourtIds.length
@@ -1905,8 +2158,9 @@ router.put('/:id', [
       return res.status(400).json({ message: '請至少選擇一個要檢查的場地' });
     }
 
-    // 店鋪管理地址：只檢查衝突，不 hold／不取消既有佔場
+    // 店鋪管理地址：只檢查衝突，不 hold／不取消既有佔場（多分堂唔佔場，跳過）
     const needConflictCheck =
+      !isMultiActivity &&
       nextIsStoreVenue &&
       (!wasStoreVenue || timeChanged || venueScopeChanged || updates.location !== undefined);
     if (needConflictCheck) {
