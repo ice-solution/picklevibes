@@ -11,6 +11,7 @@ import {
   getMembershipTierLabel,
   resolveDisplayMembership,
 } from '../../utils/membershipDisplay';
+import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../../constants/platformLegal';
 
 const AccountProfile: React.FC = () => {
   const { user, updateProfile } = useAuth();
@@ -195,6 +196,40 @@ const AccountProfile: React.FC = () => {
             <p className="font-semibold text-pickcourt-navy">訂單記錄</p>
             <p className="text-sm text-gray-500 mt-1">商城購物訂單</p>
           </Link>
+        </div>
+
+        <div className={cardClass}>
+          <h2 className="font-bold text-pickcourt-navy text-lg">私隱與資料權利</h2>
+          <p className="text-sm text-gray-600 mt-1 mb-4">
+            您可查閱政策、取消直銷通訊，或申請刪除帳戶資料。
+          </p>
+          <ul className="space-y-2 text-sm">
+            <li>
+              <Link to={LEGAL_PATHS.privacy} className="text-pickcourt-navy underline underline-offset-2">
+                隱私權政策
+              </Link>
+              {' · '}
+              <Link to={LEGAL_PATHS.safeguards} className="text-pickcourt-navy underline underline-offset-2">
+                保障與合規
+              </Link>
+            </li>
+            <li>
+              <a
+                href={PLATFORM_OPERATOR.unsubscribeMailto}
+                className="text-pickcourt-navy underline underline-offset-2"
+              >
+                取消直銷／電子通訊
+              </a>
+            </li>
+            <li>
+              <a
+                href={PLATFORM_OPERATOR.deleteDataMailto}
+                className="text-pickcourt-navy underline underline-offset-2"
+              >
+                申請刪除個人資料
+              </a>
+            </li>
+          </ul>
         </div>
       </div>
     </PickCourtMemberLayout>

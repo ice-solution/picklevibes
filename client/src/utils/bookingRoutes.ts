@@ -21,7 +21,7 @@ export const BOOKING_SECTIONS: BookingSection[] = [
 
 /** 不可作為店鋪 slug 的頂層路徑 */
 export const BOOKING_RESERVED_SEGMENTS = new Set([
-  'about', 'faq', 'privacy', 'terms', 'pricing', 'booking', 'login', 'register',
+  'about', 'faq', 'privacy', 'terms', 'refund', 'cookies', 'legal', 'pricing', 'booking', 'login', 'register',
   'forgot-password', 'reset-password', 'dashboard', 'my-bookings', 'profile', 'admin',
   'admin-v2', 'payment-result', 'recharge', 'recharge-success', 'balance', 'maintenance',
   'coach-calendar', 'coach-courses', 'coach', 'activities', 'my-activities', 'shop', 'cart',

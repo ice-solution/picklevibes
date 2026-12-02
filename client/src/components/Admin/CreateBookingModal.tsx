@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import axios from 'axios';
 import {
   XMarkIcon,
@@ -122,6 +122,17 @@ const CreateBookingModal: React.FC<CreateBookingModalProps> = ({
 
   const selectedStore = stores.find((s) => s._id === storeId);
   const fullVenueEnabled = isFullVenueEnabledForStoreSlug(selectedStore?.slug);
+  const reduceMotion = useReducedMotion();
+  const panelTransition = {
+    duration: reduceMotion ? 0.15 : 0.28,
+    ease: [0.23, 1, 0.32, 1] as const,
+  };
+  const panelInitial = reduceMotion
+    ? { opacity: 0 }
+    : { opacity: 0, scale: 0.96 };
+  const panelAnimate = reduceMotion
+    ? { opacity: 1 }
+    : { opacity: 1, scale: 1 };
 
   useEffect(() => {
     if (isOpen) {
@@ -407,16 +418,28 @@ const CreateBookingModal: React.FC<CreateBookingModalProps> = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-      >
+    <AnimatePresence>
+      {isOpen ? (
+        <motion.div
+          key="create-booking-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={panelTransition}
+        >
+          <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            initial={panelInitial}
+            animate={panelAnimate}
+            exit={panelInitial}
+            transition={panelTransition}
+            className="relative bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
         {/* 標題欄 */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200">
           <h2 className="text-2xl font-bold text-gray-900">手動創建預約</h2>
@@ -852,8 +875,10 @@ const CreateBookingModal: React.FC<CreateBookingModalProps> = ({
             </button>
           </div>
         </form>
-      </motion.div>
-    </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 };
 

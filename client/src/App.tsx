@@ -12,6 +12,10 @@ import About from './pages/About';
 import FAQ from './pages/FAQ';
 import Privacy from './pages/Privacy';
 import Terms from './pages/Terms';
+import Refund from './pages/Refund';
+import Cookies from './pages/Cookies';
+import LegalSafeguards from './pages/LegalSafeguards';
+import CookieConsent from './components/Legal/CookieConsent';
 import Pricing from './pages/Pricing';
 import Booking from './pages/Booking';
 import Login from './pages/Login';
@@ -140,6 +144,9 @@ function AppShell() {
                 <Route path="/faq" element={<FAQ />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />
+                <Route path="/refund" element={<Refund />} />
+                <Route path="/cookies" element={<Cookies />} />
+                <Route path="/legal" element={<LegalSafeguards />} />
                 <Route 
                   path="/pricing" 
                   element={
@@ -442,6 +449,7 @@ function AppShell() {
       </main>
       {!hideMainChrome && <Footer />}
       {showPickCourtBottomNav(location.pathname) && <PickCourtBottomNav />}
+      {hideMainChrome && !isAdminViewportShell && <CookieConsent />}
     </div>
   );
 }

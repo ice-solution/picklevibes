@@ -99,6 +99,9 @@ const StorePublic: React.FC = () => {
   const { isConsumerHost } = useStoreTenantHost();
   const [store, setStore] = useState<StorePublicData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [storeActivities, setStoreActivities] = useState<
+    Array<{ id: string; title: string; startDate: string; location?: string; price?: number }>
+  >([]);
 
   useEffect(() => {
     const base = apiConfig.API_BASE_URL.replace(/\/$/, '');
@@ -107,6 +110,17 @@ const StorePublic: React.FC = () => {
       .then((data) => setStore(data.store))
       .catch(() => setStore(null))
       .finally(() => setLoading(false));
+  }, [storeSlug]);
+
+  useEffect(() => {
+    if (!storeSlug) return;
+    const base = apiConfig.API_BASE_URL.replace(/\/$/, '');
+    fetch(
+      `${base}/platform/alliance/activities?store=${encodeURIComponent(storeSlug)}&limit=6`
+    )
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((data) => setStoreActivities(data.activities || []))
+      .catch(() => setStoreActivities([]));
   }, [storeSlug]);
 
   const primary = useMemo(
@@ -302,6 +316,50 @@ const StorePublic: React.FC = () => {
               primaryColor={primary}
             />
           </motion.div>
+        ) : null}
+
+        {/* 本店活動 */}
+        {storeActivities.length > 0 ? (
+          <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+            <div className="flex items-end justify-between gap-3 mb-5">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">本店活動</h2>
+                <p className="text-sm text-gray-500 mt-1">近期課堂／活動，點入睇詳情同報名</p>
+              </div>
+              <Link
+                to="/activities"
+                className="text-sm font-semibold shrink-0 hover:underline"
+                style={{ color: primary }}
+              >
+                全部活動
+              </Link>
+            </div>
+            <ul className="space-y-2">
+              {storeActivities.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to={`/activities/${a.id}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 hover:border-slate-300 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-gray-900 truncate">{a.title}</p>
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        {new Date(a.startDate).toLocaleDateString('zh-HK', {
+                          month: 'short',
+                          day: 'numeric',
+                          weekday: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                        {a.location ? ` · ${a.location}` : ''}
+                      </p>
+                    </div>
+                    <ArrowRightIcon className="h-4 w-4 text-gray-400 shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
         ) : null}
 
         {/* 3. 簡單介紹 + 設施 + 政策 */}

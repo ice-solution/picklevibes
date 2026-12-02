@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import SEO from '../components/SEO/SEO';
 import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
@@ -12,17 +12,28 @@ import {
   CurrencyDollarIcon,
   UserPlusIcon,
   ArrowLeftIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  PhoneIcon,
+  CalendarDaysIcon,
+  BuildingStorefrontIcon,
+  ArrowRightIcon,
 } from '@heroicons/react/24/outline';
+import { resolveMediaUrl } from '../utils/storeBrandUtils';
+import { PICKCOURT_ACCOUNT } from '../utils/pickcourtRoutes';
 
-// Instagram Icon Component
-const InstagramIcon: React.FC<{ className?: string }> = ({ className }) => (
-  <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-    <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-    <path d="m16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
-  </svg>
-);
+interface ActivityStore {
+  _id: string;
+  name: string;
+  slug: string;
+  phone?: string;
+  district?: string | null;
+  address?: string;
+  branding?: {
+    displayName?: string;
+    logoUrl?: string;
+    tagline?: string;
+  };
+}
 
 interface Activity {
   _id: string;
@@ -42,6 +53,7 @@ interface Activity {
     name: string;
     email: string;
   };
+  store?: ActivityStore | null;
   coaches?: Array<{
     _id: string;
     name: string;
@@ -63,7 +75,6 @@ interface Activity {
 
 const ActivityDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const [activity, setActivity] = useState<Activity | null>(null);
   const [loading, setLoading] = useState(true);
@@ -93,7 +104,13 @@ const ActivityDetail: React.FC = () => {
   const fetchActivityDetail = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}`);
+      const token = localStorage.getItem('token');
+      const response = await fetch(
+        `${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/activities/${id}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      );
       
       if (!response.ok) {
         throw new Error('活動不存在');
@@ -232,6 +249,13 @@ const ActivityDetail: React.FC = () => {
 
   const activityImage = activity.poster || (activity as any).posterThumb || '/logo512.png';
   const activityImageUrl = getImageUrl(activityImage);
+  const store = activity.store || null;
+  const storeName =
+    store?.branding?.displayName?.trim() || store?.name?.trim() || activity.organizer?.name || '場地';
+  const storeSlug = store?.slug || '';
+  const storePath = storeSlug ? `/${storeSlug}` : '';
+  const storeLogo = resolveMediaUrl(store?.branding?.logoUrl || null);
+  const storePhone = store?.phone?.trim() || '';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0">
@@ -239,7 +263,7 @@ const ActivityDetail: React.FC = () => {
       <SEO
         title={`${activity.title} | PickCourt 活動詳情`}
         description={`${activity.description.substring(0, 150)}... 活動時間：${formatDate(activity.startDate)}，地點：${activity.location}，費用：${activity.price} 積分/人。立即報名參加！`}
-        keywords={`${activity.title},匹克球活動,活動報名,${activity.location},PickCourt活動`}
+        keywords={`${activity.title},匹克球活動,活動報名,${activity.location},${storeName},PickCourt活動`}
         url={`/activities/${activity._id}`}
         image={activityImageUrl}
         structuredData={{
@@ -251,18 +275,18 @@ const ActivityDetail: React.FC = () => {
           endDate: activity.endDate,
           location: {
             '@type': 'Place',
-            name: activity.location,
+            name: activity.location || storeName,
             address: {
               '@type': 'PostalAddress',
-              streetAddress: activity.location,
+              streetAddress: store?.address || activity.location,
               addressRegion: '香港',
               addressCountry: 'HK'
             }
           },
           organizer: {
             '@type': 'Organization',
-            name: 'Picklevibes',
-            url: 'https://picklevibes.hk'
+            name: storeName,
+            url: storePath ? `https://pickcourt.hk${storePath}` : 'https://pickcourt.hk'
           },
           offers: {
             '@type': 'Offer',
@@ -419,14 +443,6 @@ const ActivityDetail: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-start">
-                  <UsersIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
-                  <div>
-                    <h3 className="font-semibold text-gray-900">主辦方</h3>
-                    <p className="text-gray-600">{activity.organizer.name}</p>
-                  </div>
-                </div>
-
                 {activity.coaches && activity.coaches.length > 0 && (
                   <div className="flex items-start">
                     <UsersIcon className="h-6 w-6 text-primary-600 mr-3 mt-1" />
@@ -474,13 +490,59 @@ const ActivityDetail: React.FC = () => {
               </div>
             )}
 
+            {/* 主辦場地 */}
+            {store && (
+              <div className="mb-8 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                  {storeLogo ? (
+                    <img
+                      src={storeLogo}
+                      alt=""
+                      className="h-12 w-12 rounded-xl object-cover bg-white border border-slate-200 shrink-0"
+                    />
+                  ) : (
+                    <div className="h-12 w-12 rounded-xl bg-pickcourt-navy/10 flex items-center justify-center shrink-0">
+                      <BuildingStorefrontIcon className="h-6 w-6 text-pickcourt-navy" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-slate-500 mb-0.5">主辦場地</p>
+                    <p className="font-semibold text-pickcourt-navy truncate">{storeName}</p>
+                    {(store.district || store.address) && (
+                      <p className="text-sm text-slate-600 mt-0.5 line-clamp-2">
+                        {[store.district, store.address].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    {storePhone && (
+                      <a
+                        href={`tel:${storePhone}`}
+                        className="inline-flex items-center gap-1 text-sm text-pickcourt-navy mt-1 hover:underline"
+                      >
+                        <PhoneIcon className="h-3.5 w-3.5" />
+                        {storePhone}
+                      </a>
+                    )}
+                  </div>
+                  {storePath && (
+                    <Link
+                      to={storePath}
+                      className="shrink-0 inline-flex items-center gap-1 text-sm font-semibold text-pickcourt-navy hover:text-pickcourt-gold"
+                    >
+                      場地頁
+                      <ArrowRightIcon className="h-4 w-4" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto sm:flex-1">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row gap-3">
                 {canRegister() ? (
                   <Link
                     to={`/activities/${activity._id}/register`}
-                    className="flex-1 flex items-center justify-center px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
+                    className="flex-1 flex items-center justify-center px-6 py-3 bg-pickcourt-navy text-white rounded-lg hover:opacity-90 transition-colors font-medium"
                   >
                     <UserPlusIcon className="h-5 w-5 mr-2" />
                     立即報名
@@ -502,26 +564,56 @@ const ActivityDetail: React.FC = () => {
                     {getRegisterButtonText()}
                   </button>
                 )}
-                
-                {/* IG 查詢按鈕 */}
-                <a
-                  href="https://ig.me/m/picklevibes.hk"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:from-purple-600 hover:to-pink-600 transition-colors font-medium"
-                >
-                  <InstagramIcon className="h-5 w-5 mr-2" />
-                  IG 查詢
-                </a>
+
+                {!user && !activity.userRegistration && (
+                  <Link
+                    to={`/login?redirect=${encodeURIComponent(`/activities/${activity._id}/register`)}`}
+                    className="flex-1 flex items-center justify-center px-6 py-3 border border-pickcourt-navy text-pickcourt-navy rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                  >
+                    登入後報名
+                  </Link>
+                )}
               </div>
-              
-              {!user && (
-                <Link
-                  to="/login"
-                  className="flex-1 flex items-center justify-center px-6 py-3 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 transition-colors font-medium"
-                >
-                  登入後報名
-                </Link>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                {storePath && (
+                  <Link
+                    to={`/book?store=${encodeURIComponent(storeSlug)}`}
+                    className="flex-1 flex items-center justify-center px-6 py-3 border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                  >
+                    <CalendarDaysIcon className="h-5 w-5 mr-2" />
+                    訂場（{storeName}）
+                  </Link>
+                )}
+                {storePhone ? (
+                  <a
+                    href={`tel:${storePhone}`}
+                    className="flex-1 flex items-center justify-center px-6 py-3 border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                  >
+                    <PhoneIcon className="h-5 w-5 mr-2" />
+                    致電場地
+                  </a>
+                ) : storePath ? (
+                  <Link
+                    to={storePath}
+                    className="flex-1 flex items-center justify-center px-6 py-3 border border-slate-300 text-slate-800 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                  >
+                    <BuildingStorefrontIcon className="h-5 w-5 mr-2" />
+                    查看場地
+                  </Link>
+                ) : null}
+              </div>
+
+              {storeSlug && (
+                <p className="text-xs text-slate-500 text-center sm:text-left">
+                  需要本店積分？
+                  <Link
+                    to={`${PICKCOURT_ACCOUNT.recharge}?store=${encodeURIComponent(storeSlug)}`}
+                    className="underline ml-1 hover:text-pickcourt-navy"
+                  >
+                    充值此店
+                  </Link>
+                </p>
               )}
             </div>
 

@@ -12,7 +12,7 @@ const RedeemCode = require('../models/RedeemCode');
 const RedeemUsage = require('../models/RedeemUsage');
 const emailService = require('../services/emailService');
 const { consumeRedeemCodeOnce } = require('../services/redeemUsageService');
-const { auth, adminAuth } = require('../middleware/auth');
+const { auth, optionalAuth, adminAuth } = require('../middleware/auth');
 const { activityUpload, processActivityImage, deleteFile } = require('../middleware/upload');
 const {
   buildActivityListSortStages,
@@ -872,11 +872,12 @@ router.get('/:id/registrations', [auth, adminAuth], async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
   try {
     const activity = await Activity.findById(req.params.id)
       .populate('organizer', 'name email phone')
-      .populate('coaches', 'name email');
+      .populate('coaches', 'name email')
+      .populate('store', 'name slug phone district address branding allianceEnabled');
     
     if (!activity) {
       return res.status(404).json({ message: '活動不存在' });

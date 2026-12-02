@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -9,12 +9,7 @@ import CreateBookingModal from './CreateBookingModal';
 import UserAutocomplete from '../Common/UserAutocomplete';
 import { useLockedStoreId } from '../../contexts/StoreAdminContext';
 import {
-  CalendarDaysIcon,
-  ClockIcon,
-  UserIcon,
-  MapPinIcon,
   BuildingStorefrontIcon,
-  EyeIcon,
   XMarkIcon,
   PlusIcon,
   ChatBubbleLeftIcon,
@@ -247,6 +242,17 @@ const BookingCalendar: React.FC = () => {
   const lockedStoreId = useLockedStoreId();
   /** 店鋪後台鎖定店鋪；平台後台用下拉選擇 */
   const activeStoreId = lockedStoreId || storeFilterId;
+  const reduceMotion = useReducedMotion();
+  const panelTransition = {
+    duration: reduceMotion ? 0.15 : 0.28,
+    ease: [0.23, 1, 0.32, 1] as const,
+  };
+  const panelInitial = reduceMotion
+    ? { opacity: 0 }
+    : { opacity: 0, scale: 0.96 };
+  const panelAnimate = reduceMotion
+    ? { opacity: 1 }
+    : { opacity: 1, scale: 1 };
 
   useEffect(() => {
     if (lockedStoreId) {
@@ -980,9 +986,26 @@ const BookingCalendar: React.FC = () => {
       </div>
 
       {/* 詳情模態框 */}
-      {showDetailModal && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
-          <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto">
+      <AnimatePresence>
+        {showDetailModal ? (
+          <motion.div
+            key="booking-detail-modal"
+            className="fixed inset-0 z-50 overflow-y-auto h-full w-full"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={panelTransition}
+          >
+            <div className="absolute inset-0 bg-gray-600 bg-opacity-50" aria-hidden />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              initial={panelInitial}
+              animate={panelAnimate}
+              exit={panelInitial}
+              transition={panelTransition}
+              className="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-1/2 shadow-lg rounded-md bg-white max-h-[90vh] overflow-y-auto"
+            >
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-medium text-gray-900">預約詳情</h3>
               <button
@@ -1376,25 +1399,23 @@ const BookingCalendar: React.FC = () => {
               </div>
             </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-      {/* 關閉時卸載，避免與 FullCalendar 連動重繪時子元件重複掛載／effect 洗版 */}
-      {showCreateModal && (
-        <CreateBookingModal
-          isOpen={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
-          onBookingCreated={() => {
-            refetchBookings();
-            setShowCreateModal(false);
-          }}
-          selectedDate={selectedDate}
-          selectedCourt={selectedCourt}
-          selectedTime={selectedTime}
-          initialStoreId={lockedStoreId || storeFilterId || undefined}
-        />
-      )}
+      <CreateBookingModal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onBookingCreated={() => {
+          refetchBookings();
+          setShowCreateModal(false);
+        }}
+        selectedDate={selectedDate}
+        selectedCourt={selectedCourt}
+        selectedTime={selectedTime}
+        initialStoreId={lockedStoreId || storeFilterId || undefined}
+      />
     </div>
   );
 };

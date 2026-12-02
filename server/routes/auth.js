@@ -101,7 +101,8 @@ router.post('/register', authLimiter, [
   body('password')
     .isLength({ min: 8 }).withMessage('密碼至少需要8個字符')
     .matches(/^(?=.*[a-zA-Z])(?=.*\d)/).withMessage('密碼必須包含至少一個字母和一個數字'),
-  body('phone').matches(/^[0-9]+$/).withMessage('電話號碼只能包含數字')
+  body('phone').matches(/^[0-9]+$/).withMessage('電話號碼只能包含數字'),
+  body('directMarketingOptIn').optional().isBoolean()
 ], async (req, res) => {
   try {
     // 驗證輸入
@@ -113,6 +114,9 @@ router.post('/register', authLimiter, [
     }
 
     const { name, email, password, phone } = req.body;
+    const marketingOptIn =
+      req.body.directMarketingOptIn === true ||
+      req.body.directMarketingOptIn === 'true';
 
     // 檢查用戶是否已存在
     const existingUser = await User.findOne({ email });
@@ -130,6 +134,8 @@ router.post('/register', authLimiter, [
       phone,
       membershipLevel: 'vip',
       membershipExpiry: new Date(Date.now() + VIP_PERIOD_MS),
+      directMarketingOptIn: marketingOptIn,
+      directMarketingOptInAt: marketingOptIn ? new Date() : null,
     });
 
     await user.save();

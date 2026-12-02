@@ -55,6 +55,7 @@ interface RegisterData {
   email: string;
   password: string;
   phone: string;
+  directMarketingOptIn?: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);

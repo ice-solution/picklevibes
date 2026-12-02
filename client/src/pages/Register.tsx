@@ -16,6 +16,9 @@ const Register: React.FC = () => {
     confirmPassword: '',
     phone: '',
   });
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [confirmAge, setConfirmAge] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -94,6 +97,13 @@ const Register: React.FC = () => {
       newErrors.phone = '電話號碼只能包含數字';
     }
 
+    if (!agreeTerms) {
+      newErrors.terms = '請閱讀並同意服務條款與隱私權政策';
+    }
+    if (!confirmAge) {
+      newErrors.age = '請確認您已滿 18 歲，或已獲父母／法定監護人同意';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -112,6 +122,7 @@ const Register: React.FC = () => {
         email: formData.email.trim(),
         password: formData.password,
         phone: formData.phone.trim(),
+        directMarketingOptIn: marketingOptIn,
       });
       finishAuth(loggedInUser);
     } catch (error: any) {
@@ -302,27 +313,78 @@ const Register: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-start">
-            <div className="flex items-center h-5">
-              <input
-                id="terms"
-                name="terms"
-                type="checkbox"
-                required
-                className="h-4 w-4 text-pickcourt-navy focus:ring-pickcourt-gold border-gray-300 rounded"
-              />
+          <div className="space-y-3">
+            <div className="flex items-start">
+              <div className="flex items-center h-5">
+                <input
+                  id="terms"
+                  name="terms"
+                  type="checkbox"
+                  checked={agreeTerms}
+                  onChange={(e) => {
+                    setAgreeTerms(e.target.checked);
+                    if (errors.terms) setErrors((prev) => ({ ...prev, terms: '' }));
+                  }}
+                  className="h-4 w-4 text-pickcourt-navy focus:ring-pickcourt-gold border-gray-300 rounded"
+                />
+              </div>
+              <div className="ml-3 text-sm">
+                <label htmlFor="terms" className="text-slate-700">
+                  我已閱讀並同意{' '}
+                  <Link to="/terms" className="text-pickcourt-navy underline underline-offset-2 hover:text-pickcourt-gold">
+                    服務條款
+                  </Link>
+                  、
+                  <Link to="/privacy" className="text-pickcourt-navy underline underline-offset-2 hover:text-pickcourt-gold">
+                    隱私權政策
+                  </Link>
+                  及
+                  <Link to="/refund" className="text-pickcourt-navy underline underline-offset-2 hover:text-pickcourt-gold">
+                    退款政策
+                  </Link>
+                </label>
+                {errors.terms && <p className="mt-1 text-sm text-red-600">{errors.terms}</p>}
+              </div>
             </div>
-            <div className="ml-3 text-sm">
-              <label htmlFor="terms" className="text-slate-700">
-                我同意{' '}
-                <a href="/terms" className="text-pickcourt-navy hover:text-pickcourt-gold">
-                  服務條款
-                </a>{' '}
-                和{' '}
-                <a href="/privacy" className="text-pickcourt-navy hover:text-pickcourt-gold">
-                  隱私政策
-                </a>
-              </label>
+
+            <div className="flex items-start">
+              <div className="flex items-center h-5">
+                <input
+                  id="confirmAge"
+                  name="confirmAge"
+                  type="checkbox"
+                  checked={confirmAge}
+                  onChange={(e) => {
+                    setConfirmAge(e.target.checked);
+                    if (errors.age) setErrors((prev) => ({ ...prev, age: '' }));
+                  }}
+                  className="h-4 w-4 text-pickcourt-navy focus:ring-pickcourt-gold border-gray-300 rounded"
+                />
+              </div>
+              <div className="ml-3 text-sm">
+                <label htmlFor="confirmAge" className="text-slate-700">
+                  我確認已滿 18 歲；如未滿 18 歲，已獲得父母或法定監護人同意使用本服務
+                </label>
+                {errors.age && <p className="mt-1 text-sm text-red-600">{errors.age}</p>}
+              </div>
+            </div>
+
+            <div className="flex items-start">
+              <div className="flex items-center h-5">
+                <input
+                  id="marketing"
+                  name="marketing"
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="h-4 w-4 text-pickcourt-navy focus:ring-pickcourt-gold border-gray-300 rounded"
+                />
+              </div>
+              <div className="ml-3 text-sm">
+                <label htmlFor="marketing" className="text-slate-700">
+                  （可選）我同意接收 PickCourt 活動、優惠等直接促銷通訊；可隨時取消
+                </label>
+              </div>
             </div>
           </div>
 

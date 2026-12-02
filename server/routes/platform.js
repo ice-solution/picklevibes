@@ -359,18 +359,26 @@ router.get('/search/courts', async (req, res) => {
   }
 });
 
-/** GET /api/platform/alliance/activities — 聯盟各店活動／課堂（依日期接近今天排序） */
+/** GET /api/platform/alliance/activities — 聯盟各店活動／課堂（依日期接近今天排序）
+ *  可選 ?store=slug 篩單一聯盟店
+ */
 router.get('/alliance/activities', async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 12));
     const skip = (page - 1) * limit;
     const now = new Date();
+    const storeSlug = typeof req.query.store === 'string' ? req.query.store.trim().toLowerCase() : '';
 
-    const allianceStores = await Store.find({
+    const storeFilter = {
       isActive: true,
       allianceEnabled: true,
-    })
+    };
+    if (storeSlug) {
+      storeFilter.slug = storeSlug;
+    }
+
+    const allianceStores = await Store.find(storeFilter)
       .select('_id name slug district branding')
       .lean();
     const storeIds = allianceStores.map((s) => s._id);

@@ -87,6 +87,15 @@ const userSchema = new mongoose.Schema({
       default: 'beginner'
     }
   },
+  /** 直接促銷同意（預設 false；須用戶主動勾選） */
+  directMarketingOptIn: {
+    type: Boolean,
+    default: false,
+  },
+  directMarketingOptInAt: {
+    type: Date,
+    default: null,
+  },
   lastLogin: {
     type: Date,
     default: Date.now

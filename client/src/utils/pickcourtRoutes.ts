@@ -71,6 +71,16 @@ export function isPickCourtAdminPath(pathname: string): boolean {
   return false;
 }
 
+export function isPickCourtLegalPath(pathname: string): boolean {
+  return (
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/refund' ||
+    pathname === '/cookies' ||
+    pathname === '/legal'
+  );
+}
+
 export function isPickCourtPublicPath(pathname: string): boolean {
   if (pathname === PICKCOURT_HOME || pathname === PICKCOURT_SEARCH) return true;
   if (pathname === PICKCOURT_BOOK || pathname.startsWith(`${PICKCOURT_BOOK}/`)) return true;
@@ -78,6 +88,7 @@ export function isPickCourtPublicPath(pathname: string): boolean {
   if (pathname === PICKCOURT_ME) return true;
   if (pathname === '/pickcourt' || pathname.startsWith('/pickcourt/')) return true;
   if (pathname === '/tournaments' || pathname.startsWith('/tournaments/')) return true;
+  if (isPickCourtLegalPath(pathname)) return true;
   if (isStorePublicPath(pathname)) return true;
   if (isPickCourtBookingPath(pathname)) return true;
   if (isPickCourtMemberPath(pathname)) return true;
