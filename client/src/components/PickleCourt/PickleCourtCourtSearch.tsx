@@ -410,37 +410,10 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
 
   const dateStrip = buildDateStrip(14);
 
-  return (
-    <div id="search">
-      {/* Search hero — desktop：左文案 + 右白卡；手機：直欄跟 mockup */}
-      <div
-        className={`relative ${
-          embedded ? 'pt-20 lg:pt-24' : 'pt-10 lg:pt-14'
-        } pb-10 lg:pb-14 overflow-hidden`}
-      >
-        <div className="absolute inset-0 bg-pickcourt-navy" />
-        <div
-          className="absolute inset-0 opacity-[0.12]"
-          style={{
-            backgroundImage: `radial-gradient(ellipse at 15% 40%, #c9a227 0%, transparent 55%),
-              radial-gradient(ellipse at 85% 10%, #c9a227 0%, transparent 45%)`,
-          }}
-        />
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl lg:max-w-none">
-            <h1 className="text-[1.65rem] sm:text-3xl lg:text-4xl xl:text-[2.5rem] font-bold text-white leading-[1.25] tracking-tight max-w-3xl">
-              一鍵搜尋，全港匹克球場地輕鬆預約
-            </h1>
-            <p className="mt-3 text-sky-200/90 text-sm sm:text-base lg:text-lg">
-              聯盟場地即時空缺 ・ 活動報名
-            </p>
-          </div>
-
-          <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
+  const searchForm = (
             <form
               onSubmit={handleSubmit}
-              className="lg:col-span-7 xl:col-span-6 bg-white rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.28)] p-4 sm:p-5 lg:p-6 space-y-4 min-w-0"
+              className="space-y-4 min-w-0 bg-white rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.28)] p-4 sm:p-5 lg:p-6"
             >
               {/* 地區 */}
               <div>
@@ -637,21 +610,68 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                 )}
               </div>
             </form>
+  );
 
-            {/* Desktop：右側提示，手機隱藏 */}
-            <aside className="hidden lg:block lg:col-span-5 xl:col-span-6 lg:pl-2 lg:pt-2">
-              <p className="text-white/55 text-sm leading-relaxed max-w-sm">
-                揀地區、日期同打幾耐就搜；開場時間同場類型可稍後再改。結果會以聯盟各店空缺列出。
+  return (
+    <div id="search">
+      {embedded ? (
+        <section className="relative overflow-hidden pt-20 lg:pt-24 scroll-mt-20 lg:scroll-mt-24">
+          <div className="absolute inset-0 bg-pickcourt-navy" />
+          <div
+            className="absolute inset-0 opacity-[0.12]"
+            style={{
+              backgroundImage: `radial-gradient(ellipse at 15% 40%, #c9a227 0%, transparent 55%),
+                radial-gradient(ellipse at 85% 10%, #c9a227 0%, transparent 45%)`,
+            }}
+          />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
+            <div className="max-w-2xl mb-8">
+              <h2 className="text-2xl lg:text-3xl font-bold tracking-tight text-white">
+                搵空缺
+              </h2>
+              <p className="mt-2 text-sm sm:text-base text-sky-200/90 leading-relaxed">
+                揀地區、日期同時長；結果會列出聯盟各店可訂時段。
               </p>
-              <p className="mt-4 text-pickcourt-gold/90 text-sm font-medium">
-                時長：1 小時 / 2 小時
+            </div>
+            <div className="max-w-xl">{searchForm}</div>
+          </div>
+        </section>
+      ) : (
+        <div className="relative pt-10 lg:pt-14 pb-10 lg:pb-14 overflow-hidden">
+          <div className="absolute inset-0 bg-pickcourt-navy" />
+          <div
+            className="absolute inset-0 opacity-[0.12]"
+            style={{
+              backgroundImage: `radial-gradient(ellipse at 15% 40%, #c9a227 0%, transparent 55%),
+                radial-gradient(ellipse at 85% 10%, #c9a227 0%, transparent 45%)`,
+            }}
+          />
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl lg:max-w-none">
+              <h1 className="text-[1.65rem] sm:text-3xl lg:text-4xl xl:text-[2.5rem] font-bold text-white leading-[1.25] tracking-tight max-w-3xl">
+                一鍵搜尋，全港匹克球場地輕鬆預約
+              </h1>
+              <p className="mt-3 text-sky-200/90 text-sm sm:text-base lg:text-lg">
+                聯盟場地即時空缺 ・ 活動報名
               </p>
-            </aside>
+            </div>
+            <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
+              <div className="lg:col-span-7 xl:col-span-6">{searchForm}</div>
+              <aside className="hidden lg:block lg:col-span-5 xl:col-span-6 lg:pl-2 lg:pt-2">
+                <p className="text-white/55 text-sm leading-relaxed max-w-sm">
+                  揀地區、日期同打幾耐就搜；開場時間同場類型可稍後再改。結果會以聯盟各店空缺列出。
+                </p>
+                <p className="mt-4 text-pickcourt-gold/90 text-sm font-medium">
+                  時長：1 小時 / 2 小時
+                </p>
+              </aside>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Results */}
+      {/* Results：嵌入首頁時未搜唔顯示空狀態佔位 */}
+      {(error || loading || searched || !embedded) && (
       <div className="bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
           {error && (
@@ -871,7 +891,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
             </>
           )}
 
-          {!loading && !searched && (
+          {!loading && !searched && !embedded && (
             <div className="text-center py-12 text-gray-400">
               <MagnifyingGlassIcon className="h-10 w-10 mx-auto mb-3 opacity-50" />
               <p>選擇條件後按「搜尋」查看聯盟場地空缺</p>
@@ -879,6 +899,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };

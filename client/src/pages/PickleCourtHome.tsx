@@ -16,9 +16,6 @@ import PickCourtAllianceActivities from '../components/PickleCourt/PickCourtAlli
 import { resolveMediaUrl } from '../utils/storeBrandUtils';
 import {
   BuildingStorefrontIcon,
-  MagnifyingGlassIcon,
-  MapPinIcon,
-  InformationCircleIcon,
   ArrowRightIcon,
 } from '@heroicons/react/24/outline';
 import StoreListingMeta from '../components/PickleCourt/StoreListingMeta';
@@ -35,25 +32,25 @@ const platformValueCards = [
   {
     title: '球館更容易被見到',
     desc: '上架聯盟後，球友一搜空缺就見到你嘅場館，唔使靠單店口碑慢慢傳。',
-    icon: BuildingStorefrontIcon,
+    image: '/images/platform/1.jpg',
     panel: 'bg-[#dbe4f0]',
   },
   {
     title: '球友掌握更多資訊',
     desc: '價錢、設施、政策同簡介集中睇，落場前心中有數，少啲來回查詢。',
-    icon: InformationCircleIcon,
+    image: '/images/platform/2.jpg',
     panel: 'bg-[#f3ebd0]',
   },
   {
     title: '立刻知道邊度有場',
     desc: '揀地區、日期同時長，即時睇全港可訂空缺，唔使一間間問。',
-    icon: MagnifyingGlassIcon,
+    image: '/images/platform/3.jpg',
     panel: 'bg-[#f0ddd4]',
   },
   {
     title: '了解球館內容',
     desc: '標準場／練習場、地址與場館介紹一目了然，揀適合自己嘅地方。',
-    icon: MapPinIcon,
+    image: '/images/platform/4.jpg',
     panel: 'bg-[#d8ebe0]',
   },
 ] as const;
@@ -273,13 +270,16 @@ const PickleCourtHome: React.FC = () => {
                 key={card.title}
                 {...fadeUp}
                 transition={{ delay: i * 0.06, duration: 0.4 }}
-                className={`${card.panel} rounded-2xl p-4 sm:p-5 flex flex-col`}
+                className={`group ${card.panel} rounded-2xl p-4 sm:p-5 flex flex-col`}
               >
-                <div
-                  className="aspect-[4/3] rounded-xl bg-white/55 flex items-center justify-center mb-4"
-                  aria-hidden
-                >
-                  <card.icon className="h-14 w-14 sm:h-16 sm:w-16 text-pickcourt-navy opacity-80" />
+                <div className="aspect-[4/3] rounded-xl overflow-hidden mb-4 bg-white/40">
+                  <img
+                    src={card.image}
+                    alt=""
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
                 <h3 className="text-base sm:text-lg font-bold tracking-tight text-pickcourt-navy">
                   {card.title}

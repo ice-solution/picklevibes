@@ -18,7 +18,8 @@ const LegalPageShell: React.FC<LegalPageShellProps> = ({ title, description, pat
     <SEO title={`${title} | ${PLATFORM_NAME}`} description={description} url={path} />
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
       <PickleCourtNav />
-      <main className="flex-1">
+      {/* Nav 係 fixed h-16／lg:h-20；唔加 top padding 標題會俾擋住 */}
+      <main className="flex-1 pt-16 lg:pt-20">
         <header className="border-b border-pickcourt-gold/20 bg-pickcourt-navy text-white">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
             <p className="text-pickcourt-gold text-sm font-medium mb-2">{PLATFORM_OPERATOR.tradingAs}</p>
