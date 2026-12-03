@@ -26,6 +26,7 @@ const Booking: React.FC = () => {
     players,
     includeSoloCourt,
     soloCourtAvailable,
+    selectedExtraServiceIds,
     loading,
     error,
     fetchStores,
@@ -36,6 +37,7 @@ const Booking: React.FC = () => {
     setSelectedTimeSlot,
     setPlayers,
     setIncludeSoloCourt,
+    toggleExtraServiceId,
     checkSoloCourtAvailability,
     clearError
   } = useBooking();
@@ -403,6 +405,9 @@ const Booking: React.FC = () => {
                     includeSoloCourt={includeSoloCourt}
                     soloCourtAvailable={soloCourtAvailable}
                     onToggleSoloCourt={setIncludeSoloCourt}
+                    storeExtraServices={selectedStore?.extraServices || []}
+                    selectedExtraServiceIds={selectedExtraServiceIds}
+                    onToggleExtraService={toggleExtraServiceId}
                     storeName={selectedStore?.name}
                     storeAddress={selectedStore?.address}
                   />

@@ -4,6 +4,15 @@ import apiConfig from '../config/api';
 
 export const BOOKING_STORE_STORAGE_KEY = 'picklevibes_selected_store_id';
 
+export type StoreExtraService = {
+  _id: string;
+  name: string;
+  price: number;
+  unit: 'per_booking' | 'per_hour';
+  isActive?: boolean;
+  sortOrder?: number;
+};
+
 export interface StoreSummary {
   _id: string;
   name: string;
@@ -11,6 +20,8 @@ export interface StoreSummary {
   address: string;
   phone?: string;
   enableHikAccess?: boolean;
+  /** 店鋪可選額外服務（上線且 active） */
+  extraServices?: StoreExtraService[];
 }
 
 interface Court {
@@ -96,6 +107,7 @@ interface BookingContextType {
   players: Player[];
   includeSoloCourt: boolean;
   soloCourtAvailable: boolean;
+  selectedExtraServiceIds: string[];
   loading: boolean;
   error: string | null;
   
@@ -114,6 +126,8 @@ interface BookingContextType {
   setSelectedTimeSlot: (timeSlot: { start: string; end: string } | null) => void;
   setPlayers: (players: Player[]) => void;
   setIncludeSoloCourt: (include: boolean) => void;
+  setSelectedExtraServiceIds: (ids: string[]) => void;
+  toggleExtraServiceId: (id: string) => void;
   clearError: () => void;
 }
 
@@ -125,6 +139,9 @@ interface CreateBookingData {
   players: Player[];
   specialRequests?: string;
   includeSoloCourt?: boolean;
+  extraServiceIds?: string[];
+  totalPlayers?: number;
+  redeemCodeId?: string;
 }
 
 const BookingContext = createContext<BookingContextType | undefined>(undefined);
@@ -140,6 +157,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [players, setPlayers] = useState<Player[]>([]);
   const [includeSoloCourt, setIncludeSoloCourt] = useState(false);
   const [soloCourtAvailable, setSoloCourtAvailable] = useState(false);
+  const [selectedExtraServiceIds, setSelectedExtraServiceIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
@@ -163,8 +181,15 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   }, []);
 
+  const toggleExtraServiceId = useCallback((id: string) => {
+    setSelectedExtraServiceIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }, []);
+
   const setSelectedStore = useCallback((store: StoreSummary | null) => {
     setSelectedStoreState(store);
+    setSelectedExtraServiceIds([]);
     if (store) {
       localStorage.setItem(BOOKING_STORE_STORAGE_KEY, store._id);
     } else {
@@ -344,6 +369,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     players,
     includeSoloCourt,
     soloCourtAvailable,
+    selectedExtraServiceIds,
     loading,
     error,
     fetchStores,
@@ -360,6 +386,8 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     setSelectedTimeSlot,
     setPlayers,
     setIncludeSoloCourt,
+    setSelectedExtraServiceIds,
+    toggleExtraServiceId,
     clearError
   }), [
     stores,
@@ -372,6 +400,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     players,
     includeSoloCourt,
     soloCourtAvailable,
+    selectedExtraServiceIds,
     loading,
     error,
     fetchStores,
@@ -384,6 +413,8 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     createBooking,
     cancelBooking,
     setIncludeSoloCourt,
+    setSelectedExtraServiceIds,
+    toggleExtraServiceId,
     clearError
   ]);
 

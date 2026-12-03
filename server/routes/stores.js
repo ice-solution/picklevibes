@@ -24,8 +24,18 @@ router.get('/', async (req, res) => {
   try {
     const stores = await Store.find({ isActive: true })
       .sort({ isDefault: -1, sortOrder: 1, name: 1 })
-      .select('name slug address phone description operatingHours sortOrder isDefault enableHikAccess');
-    res.json({ stores });
+      .select(
+        'name slug address phone description operatingHours sortOrder isDefault enableHikAccess extraServices'
+      );
+    res.json({
+      stores: stores.map((s) => {
+        const obj = s.toObject();
+        obj.extraServices = (obj.extraServices || [])
+          .filter((x) => x && x.isActive !== false)
+          .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+        return obj;
+      }),
+    });
   } catch (error) {
     console.error('獲取店鋪列表錯誤:', error);
     res.status(500).json({ message: '服務器錯誤，請稍後再試' });
@@ -88,9 +98,13 @@ router.post('/', [
     if (!errors.isEmpty()) {
       return res.status(400).json({ message: '輸入驗證失敗', errors: errors.array() });
     }
+    const { normalizeExtraServicesInput } = require('../utils/bookingExtras');
     const payload = { ...req.body, slug: String(req.body.slug).trim().toLowerCase() };
     if (payload.isDefault) {
       await Store.updateMany({ isDefault: true }, { $set: { isDefault: false } });
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, 'extraServices')) {
+      payload.extraServices = normalizeExtraServicesInput(payload.extraServices);
     }
     const store = await Store.create(payload);
     res.status(201).json({ message: '店鋪建立成功', store });
@@ -108,6 +122,7 @@ router.post('/', [
 // @access  Private (Admin)
 router.put('/:id', [auth, adminAuth], async (req, res) => {
   try {
+    const { normalizeExtraServicesInput } = require('../utils/bookingExtras');
     const update = { ...req.body };
     if (update.slug) update.slug = String(update.slug).trim().toLowerCase();
     if (update.isDefault === true || update.isDefault === 'true') {
@@ -118,6 +133,9 @@ router.put('/:id', [auth, adminAuth], async (req, res) => {
       );
     } else if (update.isDefault === false || update.isDefault === 'false') {
       update.isDefault = false;
+    }
+    if (Object.prototype.hasOwnProperty.call(update, 'extraServices')) {
+      update.extraServices = normalizeExtraServicesInput(update.extraServices);
     }
     const store = await Store.findByIdAndUpdate(req.params.id, update, {
       new: true,

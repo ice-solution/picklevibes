@@ -62,6 +62,42 @@ const storeSchema = new mongoose.Schema({
     default: 0,
     min: [0, '包場時薪不能為負數'],
   },
+  /**
+   * 訂場可選額外服務（純加價；單人場佔場仍走 includeSoloCourt）
+   * unit: per_booking = 每單；per_hour = 每小時 × 預約時數
+   */
+  extraServices: {
+    type: [
+      {
+        name: {
+          type: String,
+          required: true,
+          trim: true,
+          maxlength: [80, '服務名稱不能超過80個字符'],
+        },
+        price: {
+          type: Number,
+          required: true,
+          min: [0, '價格不能為負數'],
+          default: 0,
+        },
+        unit: {
+          type: String,
+          enum: ['per_booking', 'per_hour'],
+          default: 'per_booking',
+        },
+        isActive: {
+          type: Boolean,
+          default: true,
+        },
+        sortOrder: {
+          type: Number,
+          default: 0,
+        },
+      },
+    ],
+    default: [],
+  },
   hikKey: { type: String, default: null },
   hikSecret: { type: String, default: null },
   hikAccessLevelId: { type: String, default: null },

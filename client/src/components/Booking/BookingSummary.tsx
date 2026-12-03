@@ -15,6 +15,11 @@ import {
   bookingMembershipDiscountLabelZh,
 } from '../../utils/memberBenefits';
 import { calculateSoloCourtFee, SOLO_COURT_FEE_PER_HOUR, soloCourtFeeHours } from '../../utils/soloCourtFee';
+import {
+  calculateExtrasTotal,
+  extraServiceUnitLabel,
+  type StoreExtraService,
+} from '../../utils/bookingExtras';
 import { 
   CalendarDaysIcon, 
   ClockIcon, 
@@ -43,6 +48,9 @@ interface BookingSummaryProps {
   includeSoloCourt?: boolean;
   soloCourtAvailable?: boolean;
   onToggleSoloCourt?: (include: boolean) => void;
+  storeExtraServices?: StoreExtraService[];
+  selectedExtraServiceIds?: string[];
+  onToggleExtraService?: (id: string) => void;
   storeName?: string;
   storeAddress?: string;
 }
@@ -60,6 +68,9 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
   includeSoloCourt = false,
   soloCourtAvailable = false,
   onToggleSoloCourt,
+  storeExtraServices = [],
+  selectedExtraServiceIds = [],
+  onToggleExtraService,
   storeName,
   storeAddress,
 }) => {
@@ -152,16 +163,24 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
 
   const durationMinutes = calculateDuration();
   const soloCourtFee = includeSoloCourt ? calculateSoloCourtFee(durationMinutes) : 0;
+  const { lines: extraLines, extrasTotal } = calculateExtrasTotal(
+    storeExtraServices,
+    selectedExtraServiceIds,
+    durationMinutes
+  );
   const courtListPrice = availability?.pricing?.totalPrice || 0;
   const bookingDurationHours = soloCourtFeeHours(durationMinutes);
-  // 兌換碼／總計用 VIP 後應付總價（含單人場），唔好用牌價原價
+  // 兌換碼／總計用 VIP 後應付總價（含單人場／額外服務），唔好用牌價原價
   const payableBeforeRedeem = (() => {
     let total = courtListPrice;
     if (hasBookingVipDiscount(user)) {
       total = applyBookingVipDiscount(total, user, new Date(), durationMinutes);
     }
-    return total + soloCourtFee;
+    return total + soloCourtFee + extrasTotal;
   })();
+  const hasStoreExtras = storeExtraServices.length > 0 && !!onToggleExtraService;
+  const showExtraBlock =
+    (court?.type === 'competition' && soloCourtAvailable && !!onToggleSoloCourt) || hasStoreExtras;
 
   // 將 24:00 轉換為 00:00
   const normalizeTime = (time: string) => {
@@ -208,6 +227,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
         totalPlayers: bookingData.totalPlayers,
         specialRequests: specialRequests.trim() || undefined,
         includeSoloCourt: includeSoloCourt || false,
+        extraServiceIds: selectedExtraServiceIds,
         // 添加兌換碼信息
         redeemCodeId: redeemData?.id || undefined
       };
@@ -426,55 +446,102 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
           </p>
         </div>
 
-        {/* 單人場租用選項 - 僅在選擇比賽場時顯示 */}
-        {(() => {
-          console.log('🔍 單人場按鍵顯示條件檢查:');
-          console.log('- court?.type === "competition":', court?.type === 'competition');
-          console.log('- soloCourtAvailable:', soloCourtAvailable);
-          console.log('- onToggleSoloCourt:', !!onToggleSoloCourt);
-          console.log('- 所有條件:', court?.type === 'competition' && soloCourtAvailable && onToggleSoloCourt);
-          return null;
-        })()}
-        {court?.type === 'competition' && soloCourtAvailable && onToggleSoloCourt && (
-          <div className="bg-white border border-gray-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">{t('bookingPage.bookingSummary.extraService')}</h3>
-            
-            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div className="flex items-center space-x-3">
-                <input
-                  type="checkbox"
-                  id="includeSoloCourt"
-                  checked={includeSoloCourt}
-                  onChange={(e) => onToggleSoloCourt(e.target.checked)}
-                  className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500"
-                />
-                <label htmlFor="includeSoloCourt" className="text-sm font-medium text-gray-900">
-                  {t('bookingPage.bookingSummary.includeSoloCourt')}
-                </label>
-              </div>
-              <div className="text-right">
-                <div className="text-sm text-gray-500">{t('bookingPage.bookingSummary.extraFee')}</div>
-                <div className="text-lg font-semibold text-primary-600">
-                  {includeSoloCourt
-                    ? `${soloCourtFee} ${t('common.currency')}`
-                    : t('bookingPage.bookingSummary.soloCourtFeePerHour', { n: SOLO_COURT_FEE_PER_HOUR })}
-                </div>
-              </div>
-            </div>
+        {/* 額外服務：單人場（佔場）＋店鋪可設定加購 */}
+        {showExtraBlock && (
+          <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+            <h3 className="text-lg font-semibold text-gray-900">
+              {t('bookingPage.bookingSummary.extraService')}
+            </h3>
 
-            <p className="text-xs text-gray-500 mt-2">
-              {t('bookingPage.bookingSummary.soloCourtNote')}
-            </p>
-            <p className="text-xs text-amber-700 mt-1">
-              {t('bookingPage.bookingSummary.soloCourtNoVip')}
-            </p>
-            {includeSoloCourt && durationMinutes > 0 && (
-              <p className="text-xs text-gray-600 mt-1">
-                {t('bookingPage.bookingSummary.soloCourtFeeDuration', {
-                  hours: bookingDurationHours,
-                  fee: soloCourtFee,
-                })}
-              </p>
+            {court?.type === 'competition' && soloCourtAvailable && onToggleSoloCourt && (
+              <div>
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div className="flex items-center space-x-3">
+                    <input
+                      type="checkbox"
+                      id="includeSoloCourt"
+                      checked={includeSoloCourt}
+                      onChange={(e) => onToggleSoloCourt(e.target.checked)}
+                      className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500"
+                    />
+                    <label htmlFor="includeSoloCourt" className="text-sm font-medium text-gray-900">
+                      {t('bookingPage.bookingSummary.includeSoloCourt')}
+                    </label>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm text-gray-500">{t('bookingPage.bookingSummary.extraFee')}</div>
+                    <div className="text-lg font-semibold text-primary-600">
+                      {includeSoloCourt
+                        ? `${soloCourtFee} ${t('common.currency')}`
+                        : t('bookingPage.bookingSummary.soloCourtFeePerHour', {
+                            n: SOLO_COURT_FEE_PER_HOUR,
+                          })}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  {t('bookingPage.bookingSummary.soloCourtNote')}
+                </p>
+                <p className="text-xs text-amber-700 mt-1">
+                  {t('bookingPage.bookingSummary.soloCourtNoVip')}
+                </p>
+                {includeSoloCourt && durationMinutes > 0 && (
+                  <p className="text-xs text-gray-600 mt-1">
+                    {t('bookingPage.bookingSummary.soloCourtFeeDuration', {
+                      hours: bookingDurationHours,
+                      fee: soloCourtFee,
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {hasStoreExtras &&
+              storeExtraServices.map((svc) => {
+                const checked = selectedExtraServiceIds.includes(String(svc._id));
+                const preview =
+                  svc.unit === 'per_hour'
+                    ? Math.round((Number(svc.price) || 0) * bookingDurationHours)
+                    : Number(svc.price) || 0;
+                return (
+                  <div
+                    key={svc._id}
+                    className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+                  >
+                    <div className="flex items-center space-x-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        id={`extra-${svc._id}`}
+                        checked={checked}
+                        onChange={() => onToggleExtraService?.(String(svc._id))}
+                        className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500"
+                      />
+                      <label
+                        htmlFor={`extra-${svc._id}`}
+                        className="text-sm font-medium text-gray-900 truncate"
+                      >
+                        {svc.name}
+                        <span className="ml-1 text-xs font-normal text-gray-500">
+                          {extraServiceUnitLabel(svc.unit === 'per_hour' ? 'per_hour' : 'per_booking')}
+                        </span>
+                      </label>
+                    </div>
+                    <div className="text-right shrink-0 pl-3">
+                      <div className="text-sm text-gray-500">{t('bookingPage.bookingSummary.extraFee')}</div>
+                      <div className="text-lg font-semibold text-primary-600">
+                        {checked
+                          ? `${preview} ${t('common.currency')}`
+                          : `${svc.price}${extraServiceUnitLabel(
+                              svc.unit === 'per_hour' ? 'per_hour' : 'per_booking'
+                            )}`}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+            {hasStoreExtras && (
+              <p className="text-xs text-amber-700">額外服務不享 VIP／會員折扣</p>
             )}
           </div>
         )}
@@ -516,8 +583,17 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                   <span className="font-medium">{soloCourtFee} {t('common.currency')}</span>
                 </div>
               )}
+
+              {extraLines.map((line) => (
+                <div key={line.serviceId} className="flex justify-between">
+                  <span className="text-gray-600">{line.name}</span>
+                  <span className="font-medium">
+                    {line.amount} {t('common.currency')}
+                  </span>
+                </div>
+              ))}
               
-              {/* VIP 會員折扣（僅主場地，不含單人場加租） */}
+              {/* VIP 會員折扣（僅主場地，不含單人場／額外服務） */}
               {hasBookingVipDiscount(user) && (
                 <div className="flex justify-between text-green-600">
                   <span className="flex items-center gap-2">

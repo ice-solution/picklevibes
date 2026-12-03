@@ -114,7 +114,28 @@ const bookingSchema = new mongoose.Schema({
       type: Boolean, 
       default: false,
       description: '是否使用自訂積分扣除'
-    }
+    },
+    /** 單人場加租（不享 VIP）；寫入 schema 以免 save() 被 strict 丟掉 */
+    soloCourtFee: { type: Number, default: 0 },
+    /** 店鋪額外服務合計（不享 VIP） */
+    extrasTotal: { type: Number, default: 0 },
+    originalPrice: { type: Number },
+    pointsDeducted: { type: Number },
+    vipDiscount: { type: Number, default: 0 },
+  },
+  /** 訂場勾選的店鋪額外服務明細（快照） */
+  extras: {
+    type: [
+      {
+        serviceId: { type: mongoose.Schema.Types.ObjectId },
+        name: { type: String, trim: true },
+        unit: { type: String, enum: ['per_booking', 'per_hour'], default: 'per_booking' },
+        unitPrice: { type: Number, default: 0 },
+        quantity: { type: Number, default: 1 },
+        amount: { type: Number, default: 0 },
+      },
+    ],
+    default: [],
   },
   status: {
     type: String,

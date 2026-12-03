@@ -34,6 +34,14 @@ interface Store {
   tuyaPostBufferMinutes?: number;
   tuyaMergeGapMinutes?: number;
   fullVenueHourlyRate?: number;
+  extraServices?: Array<{
+    _id?: string;
+    name: string;
+    price: number;
+    unit: 'per_booking' | 'per_hour';
+    isActive?: boolean;
+    sortOrder?: number;
+  }>;
   overnightDutyNotify?: {
     enabled?: boolean;
     notifyPhones?: string[];
@@ -104,6 +112,14 @@ const emptyForm = {
   tuyaPostBufferMinutes: 15,
   tuyaMergeGapMinutes: 0,
   fullVenueHourlyRate: 0,
+  extraServices: [] as Array<{
+    _id?: string;
+    name: string;
+    price: number;
+    unit: 'per_booking' | 'per_hour';
+    isActive: boolean;
+    sortOrder: number;
+  }>,
   overnightDutyEnabled: false,
   overnightNotifyPhones: '',
   overnightNotifyPeriodFrom: '20:00',
@@ -167,6 +183,14 @@ const StoreManagement: React.FC = () => {
       tuyaPostBufferMinutes: s.tuyaPostBufferMinutes ?? 15,
       tuyaMergeGapMinutes: s.tuyaMergeGapMinutes ?? 0,
       fullVenueHourlyRate: s.fullVenueHourlyRate ?? 0,
+      extraServices: (s.extraServices || []).map((x, i) => ({
+        _id: x._id,
+        name: x.name || '',
+        price: Number(x.price) || 0,
+        unit: x.unit === 'per_hour' ? 'per_hour' : 'per_booking',
+        isActive: x.isActive !== false,
+        sortOrder: Number.isFinite(Number(x.sortOrder)) ? Number(x.sortOrder) : i,
+      })),
       overnightDutyEnabled: Boolean(s.overnightDutyNotify?.enabled),
       overnightNotifyPhones: (s.overnightDutyNotify?.notifyPhones || []).join(', '),
       overnightNotifyPeriodFrom: s.overnightDutyNotify?.notifyPeriodFrom || '20:00',
@@ -203,6 +227,14 @@ const StoreManagement: React.FC = () => {
         tuyaPostBufferMinutes: Number(form.tuyaPostBufferMinutes) || 15,
         tuyaMergeGapMinutes: Number(form.tuyaMergeGapMinutes) || 0,
         fullVenueHourlyRate: Math.max(0, Number(form.fullVenueHourlyRate) || 0),
+        extraServices: (form.extraServices || []).map((x, i) => ({
+          ...(x._id ? { _id: x._id } : {}),
+          name: String(x.name || '').trim(),
+          price: Math.max(0, Number(x.price) || 0),
+          unit: x.unit === 'per_hour' ? 'per_hour' : 'per_booking',
+          isActive: x.isActive !== false,
+          sortOrder: i,
+        })).filter((x) => x.name),
         overnightDutyNotify: {
           enabled: form.overnightDutyEnabled,
           notifyPhones,
@@ -440,6 +472,126 @@ const StoreManagement: React.FC = () => {
                 />
                 <p className="mt-1 text-xs text-gray-500">手動包場時會以此 × 時數預填扣款，仍可臨時改價。</p>
               </div>
+
+              <hr className="border-gray-200" />
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">訂場額外服務</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      球友訂場時可勾選加購（例：發球機）。單人場佔場仍用舊有「加單人場」流程。
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-primary-600 hover:underline shrink-0"
+                    onClick={() =>
+                      setForm({
+                        ...form,
+                        extraServices: [
+                          ...form.extraServices,
+                          {
+                            name: '',
+                            price: 120,
+                            unit: 'per_booking',
+                            isActive: true,
+                            sortOrder: form.extraServices.length,
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    + 新增服務
+                  </button>
+                </div>
+                {form.extraServices.length === 0 ? (
+                  <p className="text-xs text-gray-400">尚未設定。按「新增服務」加入項目。</p>
+                ) : (
+                  <ul className="space-y-3">
+                    {form.extraServices.map((svc, idx) => (
+                      <li
+                        key={svc._id || `new-${idx}`}
+                        className="rounded-lg border border-gray-200 p-3 space-y-2 bg-gray-50"
+                      >
+                        <div className="flex gap-2">
+                          <input
+                            className="flex-1 border rounded-md px-2 py-1.5 text-sm"
+                            placeholder="服務名稱（例：發球機）"
+                            value={svc.name}
+                            onChange={(e) => {
+                              const next = [...form.extraServices];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              setForm({ ...form, extraServices: next });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="text-xs text-red-600 px-2 shrink-0"
+                            onClick={() =>
+                              setForm({
+                                ...form,
+                                extraServices: form.extraServices.filter((_, i) => i !== idx),
+                              })
+                            }
+                          >
+                            刪除
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-xs text-gray-500 mb-1">積分價錢</label>
+                            <input
+                              type="number"
+                              min={0}
+                              className="w-full border rounded-md px-2 py-1.5 text-sm"
+                              value={svc.price}
+                              onChange={(e) => {
+                                const next = [...form.extraServices];
+                                next[idx] = {
+                                  ...next[idx],
+                                  price: Math.max(0, Number(e.target.value) || 0),
+                                };
+                                setForm({ ...form, extraServices: next });
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-500 mb-1">計費方式</label>
+                            <select
+                              className="w-full border rounded-md px-2 py-1.5 text-sm"
+                              value={svc.unit}
+                              onChange={(e) => {
+                                const next = [...form.extraServices];
+                                next[idx] = {
+                                  ...next[idx],
+                                  unit: e.target.value === 'per_hour' ? 'per_hour' : 'per_booking',
+                                };
+                                setForm({ ...form, extraServices: next });
+                              }}
+                            >
+                              <option value="per_booking">每單（固定）</option>
+                              <option value="per_hour">每小時 × 時數</option>
+                            </select>
+                          </div>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-gray-700">
+                          <input
+                            type="checkbox"
+                            checked={svc.isActive}
+                            onChange={(e) => {
+                              const next = [...form.extraServices];
+                              next[idx] = { ...next[idx], isActive: e.target.checked };
+                              setForm({ ...form, extraServices: next });
+                            }}
+                          />
+                          上線（球友可見）
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
               <hr className="border-gray-200" />
               <p className="text-sm font-medium text-gray-800">夜間值班 OpenWA 通知</p>
               <label className="flex items-center gap-2 text-sm">

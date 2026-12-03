@@ -121,10 +121,12 @@ router.post('/', [
   body('players.*.phone').matches(/^[0-9]+$/).withMessage('玩家電話號碼只能包含數字'),
   body('specialRequests').optional().trim().isLength({ max: 500 }).withMessage('特殊要求不能超過500個字符'),
   body('includeSoloCourt').optional().isBoolean().withMessage('單人場租用選項必須是布爾值'),
+  body('extraServiceIds').optional().isArray().withMessage('額外服務必須是陣列'),
   body('customPoints').optional().isInt({ min: 0 }).withMessage('自訂積分必須是非負整數'),
   body('isCustomPoints').optional().isBoolean().withMessage('自訂積分選項必須是布爾值')
 ], async (req, res) => {
   try {
+    const { resolveBookingExtras } = require('../utils/bookingExtras');
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ 
@@ -133,7 +135,7 @@ router.post('/', [
       });
     }
 
-    let { user, court, date, startTime, endTime, players, totalPlayers, specialRequests, includeSoloCourt = false, redeemCodeId, customPoints, isCustomPoints = false } = req.body;
+    let { user, court, date, startTime, endTime, players, totalPlayers, specialRequests, includeSoloCourt = false, extraServiceIds = [], redeemCodeId, customPoints, isCustomPoints = false } = req.body;
     
     // 只有管理員才能 bypass 限制（兼容 JSON／表單傳 "true"）
     const bypassFlag =
@@ -319,8 +321,16 @@ router.post('/', [
     
     // 計算價格
     tempBooking.calculatePrice(courtDoc, isMember);
+
+    // 店鋪額外服務（純加價，不佔場、不享 VIP）
+    const storeForExtras = await Store.findById(courtDoc.store).select('extraServices name').lean();
+    const { lines: bookingExtras, extrasTotal } = resolveBookingExtras(
+      storeForExtras?.extraServices,
+      extraServiceIds,
+      duration
+    );
     
-    // 計算實際需要扣除的積分（主場 VIP 8 折；單人場加租另計且不折扣）
+    // 計算實際需要扣除的積分（主場 VIP 8 折；單人場／額外服務另計且不折扣）
     const soloCourtFee = includeSoloCourt ? calculateSoloCourtFee(duration) : 0;
     let pointsToDeduct = Math.round(tempBooking.pricing.totalPrice);
 
@@ -328,7 +338,7 @@ router.post('/', [
       pointsToDeduct = applyBookingVipDiscount(pointsToDeduct, bookingUser, new Date(), duration);
     }
 
-    pointsToDeduct += soloCourtFee;
+    pointsToDeduct += soloCourtFee + extrasTotal;
     
     // 處理兌換碼折扣
     let redeemCodeData = null;
@@ -439,6 +449,7 @@ router.post('/', [
       totalPlayers: totalPlayers, // 直接使用前端發送的 totalPlayers
       specialRequests,
       includeSoloCourt, // 添加單人場租用信息
+      extras: bookingExtras,
       bypassRestrictions, // 記錄是否繞過了限制
       noUserBalanceDebited: !!bypassRestrictions, // 繞過限制建單時未扣用戶積分，取消時不可退分
       status: 'confirmed', // 直接確認
@@ -463,6 +474,7 @@ router.post('/', [
         pointsDeducted: bypassRestrictions ? 0 : chargePoints,
         vipDiscount: isVip ? Math.round(tempBooking.pricing.totalPrice - applyBookingVipDiscount(tempBooking.pricing.totalPrice, bookingUser, new Date(), duration)) : 0,
         soloCourtFee,
+        extrasTotal,
         customPoints: customPointsFlag ? customPointsNum : undefined, // 自訂積分
         isCustomPoints: customPointsFlag // 是否使用自訂積分
       },
@@ -488,7 +500,7 @@ router.post('/', [
           userId: bookingUserId,
           orderType: 'booking',
           orderId: booking._id,
-          originalAmount: tempBooking.pricing.totalPrice + soloCourtFee,
+          originalAmount: tempBooking.pricing.totalPrice + soloCourtFee + extrasTotal,
           discountAmount: redeemCodeData.discountAmount,
           finalAmount: pointsToDeduct,
           ipAddress: req.ip,
