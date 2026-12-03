@@ -1,5 +1,6 @@
 import React, { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
 import PickleCourtFooter from '../components/PickleCourt/PickleCourtFooter';
 import { PICKCOURT_HOME } from '../utils/pickcourtRoutes';
@@ -30,6 +31,8 @@ const PickCourtAuthLayout: React.FC<PickCourtAuthLayoutProps> = ({
   brandLine = '聯盟場地即時訂場 ・ 活動報名 ・ 平台積分',
   secondaryAction,
 }) => {
+  const { t } = useTranslation();
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-pickcourt-navy">
       <PickleCourtNav />
@@ -53,19 +56,19 @@ const PickCourtAuthLayout: React.FC<PickCourtAuthLayoutProps> = ({
               <ul className="mt-10 space-y-3 text-sm text-white/70">
                 <li className="flex gap-3">
                   <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
-                  跨店搜尋空缺，一鍵訂場
+                  {t('pc.auth.point1')}
                 </li>
                 <li className="flex gap-3">
                   <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
-                  平台積分／兌換券全聯盟通用
+                  {t('pc.auth.point2')}
                 </li>
                 <li className="flex gap-3">
                   <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-pickcourt-gold shrink-0" aria-hidden />
-                  可用 Google 或電郵快速開始
+                  {t('pc.auth.point3')}
                 </li>
               </ul>
             </div>
-            <p className="mt-auto pt-12 text-xs text-white/45">香港匹克球聯盟訂場平台</p>
+            <p className="mt-auto pt-12 text-xs text-white/45">{t('pc.auth.tagline')}</p>
           </div>
         </aside>
 

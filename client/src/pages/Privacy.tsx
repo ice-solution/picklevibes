@@ -1,14 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import LegalPageShell from '../components/Legal/LegalPageShell';
 import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../constants/platformLegal';
 
-const Privacy: React.FC = () => (
+const Privacy: React.FC = () => {
+  const { t } = useTranslation();
+  return (
   <LegalPageShell
-    title="隱私權政策"
-    description="說明 PickCourt 如何按香港《個人資料（私隱）條例》（第 486 章）收集、使用、保存及保障您的個人資料。"
+    title={t('pc.legalPages.privacyTitle')}
+    description={t('pc.legalPages.privacyDesc')}
     path={LEGAL_PATHS.privacy}
   >
+    {/* 內文暫維持繁體中文 */}
     <section>
       <h2 className="text-xl font-bold text-pickcourt-navy mb-3">1. 我們是誰</h2>
       <p>
@@ -145,6 +149,7 @@ const Privacy: React.FC = () => (
       </p>
     </section>
   </LegalPageShell>
-);
+  );
+};
 
 export default Privacy;

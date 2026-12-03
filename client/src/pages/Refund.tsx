@@ -1,15 +1,19 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import LegalPageShell from '../components/Legal/LegalPageShell';
 import { DEFAULT_CANCELLATION_LINES } from '../utils/storeBookingPolicies';
 import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../constants/platformLegal';
 
-const Refund: React.FC = () => (
+const Refund: React.FC = () => {
+  const { t } = useTranslation();
+  return (
   <LegalPageShell
-    title="退款政策"
-    description="清楚列明積分充值、場地預約取消及相關退款／行政費安排，避免隱藏費用。"
+    title={t('pc.legalPages.refundTitle')}
+    description={t('pc.legalPages.refundDesc')}
     path={LEGAL_PATHS.refund}
   >
+    {/* 內文暫維持繁體中文 */}
     <section>
       <h2 className="text-xl font-bold text-pickcourt-navy mb-3">1. 原則</h2>
       <p>
@@ -75,6 +79,7 @@ const Refund: React.FC = () => (
       </p>
     </section>
   </LegalPageShell>
-);
+  );
+};
 
 export default Refund;

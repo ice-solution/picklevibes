@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import apiConfig from '../../config/api';
+import { i18nDateLocale } from '../../i18n';
 import { resolveMediaUrl } from '../../utils/storeBrandUtils';
 import StoreListingMeta from './StoreListingMeta';
 import type { VenueFacilities } from '../../constants/venueFacilities';
@@ -29,6 +31,7 @@ type PremiumStore = {
 
 /** 首頁 PickCourt Premium：付費廣告橫滑（類 KeeTa Premium） */
 const PickCourtPremium: React.FC = () => {
+  const { t } = useTranslation();
   const [stores, setStores] = useState<PremiumStore[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -43,7 +46,7 @@ const PickCourtPremium: React.FC = () => {
           .sort(
             (a, b) =>
               (a.premium?.sortOrder || 0) - (b.premium?.sortOrder || 0) ||
-              a.name.localeCompare(b.name, 'zh-HK')
+              a.name.localeCompare(b.name, i18nDateLocale())
           );
         setStores(premium);
       })
@@ -62,14 +65,14 @@ const PickCourtPremium: React.FC = () => {
               PickCourt Premium
             </h2>
             <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-pickcourt-gold/20 text-pickcourt-gold-dark">
-              尊享體驗
+              {t('pc.premium.title')}
             </span>
           </div>
           <Link
             to="/book"
             className="shrink-0 text-sm text-slate-500 hover:text-pickcourt-navy inline-flex items-center"
           >
-            更多
+            {t('pc.premium.more')}
             <ChevronRightIcon className="h-4 w-4" />
           </Link>
         </div>
@@ -99,7 +102,7 @@ const PickCourtPremium: React.FC = () => {
                     </div>
                   )}
                   <span className="absolute top-2 left-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-pickcourt-gold text-pickcourt-navy-dark">
-                    {s.premium?.badge || '廣告'}
+                    {s.premium?.badge || t('pc.premium.ad')}
                   </span>
                 </div>
                 <div className="p-3">
@@ -119,7 +122,9 @@ const PickCourtPremium: React.FC = () => {
                     </p>
                   )}
                   {s.courtCount != null && (
-                    <p className="mt-1 text-[11px] text-slate-400">{s.courtCount} 個場地</p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      {s.courtCount} {t('pc.premium.venues')}
+                    </p>
                   )}
                 </div>
               </Link>

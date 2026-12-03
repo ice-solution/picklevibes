@@ -1,5 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useTranslation } from 'react-i18next';
 import {
   DEFAULT_SEO_DESCRIPTION,
   DEFAULT_SEO_KEYWORDS,
@@ -33,6 +34,8 @@ const SEO: React.FC<SEOProps> = ({
   noindex = false,
   structuredData,
 }) => {
+  const { i18n } = useTranslation();
+  const ogLocale = i18n.language?.startsWith('en') ? 'en_US' : 'zh_TW';
   const fullTitle = formatPageTitle(title);
   const fullImageUrl = absoluteAssetUrl(image);
   const fullUrl = absolutePlatformUrl(url);
@@ -53,7 +56,7 @@ const SEO: React.FC<SEOProps> = ({
       <meta property="og:url" content={fullUrl} />
       <meta property="og:image" content={fullImageUrl} />
       <meta property="og:site_name" content={PLATFORM_NAME} />
-      <meta property="og:locale" content="zh_TW" />
+      <meta property="og:locale" content={ogLocale} />
 
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />

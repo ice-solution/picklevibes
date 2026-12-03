@@ -1,3 +1,5 @@
+import i18n, { i18nDateLocale } from '../i18n';
+
 export type PlatformMembershipInfo = {
   tier?: string;
   expiry?: string | null;
@@ -10,17 +12,19 @@ export function getMembershipTierLabel(
   isVipActive?: boolean
 ): string {
   if (tier === 'vip') {
-    return isVipActive !== false ? 'VIP 會員' : 'VIP（已過期）';
+    return isVipActive !== false
+      ? i18n.t('pc.membership.vip')
+      : i18n.t('pc.membership.vipExpired');
   }
-  if (tier === 'premium') return '高級會員';
-  return '基本會員';
+  if (tier === 'premium') return i18n.t('pc.membership.premium');
+  return i18n.t('pc.membership.basic');
 }
 
 export function formatMembershipExpiry(expiry?: string | null): string {
   if (!expiry) return '—';
   const date = new Date(expiry);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('zh-HK', {
+  return date.toLocaleDateString(i18nDateLocale(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -42,7 +46,7 @@ export function getMembershipBadgeClass(
 
 export function getMembershipSourceLabel(source?: string): string | null {
   if (!source || source === 'pickcourt') return null;
-  if (source === 'legacy_picklevibes') return 'Picklevibes 舊會籍';
+  if (source === 'legacy_picklevibes') return i18n.t('pc.membership.legacy');
   return source;
 }
 

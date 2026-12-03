@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { CalendarDaysIcon, MapPinIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import apiConfig from '../../config/api';
+import { i18nDateLocale } from '../../i18n';
 import PickleCourtNav from '../../components/PickleCourt/PickleCourtNav';
 import PickleCourtFooter from '../../components/PickleCourt/PickleCourtFooter';
 import SEO from '../../components/SEO/SEO';
@@ -19,8 +21,8 @@ type ActivityRow = {
   } | null;
 };
 
-function formatWhen(dateString: string) {
-  return new Date(dateString).toLocaleDateString('zh-HK', {
+function formatWhen(dateString: string, locale: string) {
+  return new Date(dateString).toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     weekday: 'short',
@@ -34,6 +36,7 @@ function formatWhen(dateString: string) {
  * 主線＝揀一場睇詳情；比賽／已完結等次要選項摺疊。
  */
 const PickCourtActivities: React.FC = () => {
+  const { t } = useTranslation();
   const [items, setItems] = useState<ActivityRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -45,15 +48,15 @@ const PickCourtActivities: React.FC = () => {
     fetch(`${base}/platform/alliance/activities?limit=30`)
       .then(async (r) => {
         const data = await r.json();
-        if (!r.ok) throw new Error(data.message || '載入活動失敗');
+        if (!r.ok) throw new Error(data.message || t('pc.activities.loadFail'));
         setItems(data.activities || []);
       })
       .catch((e) => {
         setItems([]);
-        setError(e instanceof Error ? e.message : '載入活動失敗');
+        setError(e instanceof Error ? e.message : t('pc.activities.loadFail'));
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -61,16 +64,16 @@ const PickCourtActivities: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 pb-24 lg:pb-0 flex flex-col">
-      <SEO title="活動 | PickCourt" description="聯盟近期活動" url="/activities" />
+      <SEO title={t('pc.activities.seoTitle')} description={t('pc.activities.seoDesc')} url="/activities" />
       <PickleCourtNav />
 
       <div className="flex-1 max-w-lg mx-auto w-full px-4 pt-24 lg:pt-28 pb-10">
-        <h1 className="text-2xl font-bold text-pickcourt-navy">活動</h1>
-        <p className="mt-1 text-sm text-slate-500 mb-6">揀一場睇詳情；報名喺詳情頁先做。</p>
+        <h1 className="text-2xl font-bold text-pickcourt-navy">{t('pc.activities.title')}</h1>
+        <p className="mt-1 text-sm text-slate-500 mb-6">{t('pc.activities.intro')}</p>
 
         {loading && (
           <div className="space-y-2" aria-busy="true">
-            <p className="text-sm text-slate-500">載入活動…</p>
+            <p className="text-sm text-slate-500">{t('pc.activities.loading')}</p>
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-20 rounded-xl bg-slate-200/70 animate-pulse" />
             ))}
@@ -81,7 +84,7 @@ const PickCourtActivities: React.FC = () => {
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
             <button type="button" className="ml-2 underline" onClick={load}>
-              再試
+              {t('pc.activities.retry')}
             </button>
           </div>
         )}
@@ -89,13 +92,13 @@ const PickCourtActivities: React.FC = () => {
         {!loading && !error && items.length === 0 && (
           <div className="py-10 text-center">
             <CalendarDaysIcon className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-700 font-medium">暫時未有活動</p>
-            <p className="text-sm text-slate-500 mt-1 mb-5">可以先去訂場，有空檔就開波。</p>
+            <p className="text-slate-700 font-medium">{t('pc.activities.emptyTitle')}</p>
+            <p className="text-sm text-slate-500 mt-1 mb-5">{t('pc.activities.emptyDesc')}</p>
             <Link
               to={PICKCOURT_BOOK}
               className="inline-flex items-center gap-1 text-sm font-semibold text-pickcourt-navy underline underline-offset-2"
             >
-              去訂場
+              {t('pc.activities.goBook')}
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
           </div>
@@ -114,7 +117,7 @@ const PickCourtActivities: React.FC = () => {
                     {a.store?.name && <span>{a.store.name}</span>}
                     <span className="inline-flex items-center gap-0.5">
                       <CalendarDaysIcon className="h-3.5 w-3.5" />
-                      {formatWhen(a.startDate)}
+                      {formatWhen(a.startDate, i18nDateLocale())}
                     </span>
                     {a.location && (
                       <span className="inline-flex items-center gap-0.5">

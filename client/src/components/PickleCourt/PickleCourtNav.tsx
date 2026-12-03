@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Bars3Icon, XMarkIcon, UserCircleIcon } from '@heroicons/react/24/outline';
 import {
   PICKCOURT_HOME,
@@ -25,46 +26,42 @@ import {
   PLATFORM_LOGO_PATH,
   PLATFORM_NAME,
 } from '../../constants/platformBrand';
+import LanguageSwitcher from '../Common/LanguageSwitcher';
 
 type NavLink =
-  | { to: string; label: string }
-  | { href: string; label: string };
-
-const navLinks: NavLink[] = [
-  { href: pickcourtHomeHash('search'), label: '搵場' },
-  { to: PICKCOURT_BOOK, label: '訂場' },
-  { to: PICKCOURT_ACTIVITIES, label: '活動' },
-  { to: PICKCOURT_ACCOUNT.vouchers, label: '兌換券' },
-  { to: PICKCOURT_ME, label: '我的' },
-];
+  | { to: string; labelKey: string }
+  | { href: string; labelKey: string };
 
 const linkClass =
   'text-sm font-medium text-pickcourt-navy hover:text-pickcourt-gold transition-colors';
 
 function NavItem({
   link,
+  label,
   className,
   onClick,
 }: {
   link: NavLink;
+  label: string;
   className: string;
   onClick?: () => void;
 }) {
   if ('to' in link) {
     return (
       <Link to={link.to} className={className} onClick={onClick}>
-        {link.label}
+        {label}
       </Link>
     );
   }
   return (
     <a href={link.href} className={className} onClick={onClick}>
-      {link.label}
+      {label}
     </a>
   );
 }
 
 function AuthActions({ compact, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
+  const { t } = useTranslation();
   const { user, loading, logout } = useAuth();
 
   const handleLogout = () => {
@@ -111,21 +108,21 @@ function AuthActions({ compact, onNavigate }: { compact?: boolean; onNavigate?: 
               onClick={onNavigate}
               className="text-sm font-medium text-pickcourt-navy/70 hover:text-pickcourt-gold transition-colors"
             >
-              我的預約
+              {t('pc.nav.myBookings')}
             </Link>
             <Link
               to={PICKCOURT_ACCOUNT.balance}
               onClick={onNavigate}
               className="text-sm font-medium text-pickcourt-navy/70 hover:text-pickcourt-gold transition-colors"
             >
-              餘額
+              {t('pc.nav.balance')}
             </Link>
             <Link
               to={PICKCOURT_ACCOUNT.vouchers}
               onClick={onNavigate}
               className="text-sm font-medium text-pickcourt-navy/70 hover:text-pickcourt-gold transition-colors"
             >
-              兌換券
+              {t('pc.nav.vouchers')}
             </Link>
           </>
         )}
@@ -149,7 +146,7 @@ function AuthActions({ compact, onNavigate }: { compact?: boolean; onNavigate?: 
             compact ? 'w-full py-2 text-center' : ''
           }`}
         >
-          登出
+          {t('pc.nav.logout')}
         </button>
       </div>
     );
@@ -164,13 +161,22 @@ function AuthActions({ compact, onNavigate }: { compact?: boolean; onNavigate?: 
         compact ? 'block py-2 text-center w-full' : 'px-4 py-2'
       }`}
     >
-      球友登入
+      {t('pc.nav.playerLogin')}
     </Link>
   );
 }
 
 const PickleCourtNav: React.FC = () => {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+
+  const navLinks: NavLink[] = [
+    { href: pickcourtHomeHash('search'), labelKey: 'pc.nav.search' },
+    { to: PICKCOURT_BOOK, labelKey: 'pc.nav.book' },
+    { to: PICKCOURT_ACTIVITIES, labelKey: 'pc.nav.activities' },
+    { to: PICKCOURT_ACCOUNT.vouchers, labelKey: 'pc.nav.vouchers' },
+    { to: PICKCOURT_ME, labelKey: 'pc.nav.me' },
+  ];
 
   return (
     <header className="fixed top-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-b border-pickcourt-gold/20 shadow-sm">
@@ -196,29 +202,34 @@ const PickleCourtNav: React.FC = () => {
               <NavItem
                 key={'to' in link ? link.to : link.href}
                 link={link}
+                label={t(link.labelKey)}
                 className={linkClass}
               />
             ))}
           </nav>
 
           <div className="hidden lg:flex items-center gap-3">
+            <LanguageSwitcher variant="pickcourt" />
             <AuthActions />
             <a
               href={pickcourtHomeHash('contact')}
               className="text-xs text-pickcourt-navy/50 hover:text-pickcourt-navy transition-colors"
             >
-              場地合作
+              {t('pc.nav.partner')}
             </a>
           </div>
 
-          <button
-            type="button"
-            className="lg:hidden p-2 text-pickcourt-navy"
-            onClick={() => setOpen(!open)}
-            aria-label="選單"
-          >
-            {open ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
-          </button>
+          <div className="lg:hidden flex items-center gap-1.5">
+            <LanguageSwitcher variant="pickcourt" compact />
+            <button
+              type="button"
+              className="p-2 text-pickcourt-navy"
+              onClick={() => setOpen(!open)}
+              aria-label={t('pc.nav.menu')}
+            >
+              {open ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -228,6 +239,7 @@ const PickleCourtNav: React.FC = () => {
             <NavItem
               key={'to' in link ? link.to : link.href}
               link={link}
+              label={t(link.labelKey)}
               className="block text-pickcourt-navy font-medium py-2"
               onClick={() => setOpen(false)}
             />
@@ -238,7 +250,7 @@ const PickleCourtNav: React.FC = () => {
             className="block text-center text-sm text-pickcourt-navy/60 py-2"
             onClick={() => setOpen(false)}
           >
-            場地合作（B2B）
+            {t('pc.nav.partnerB2b')}
           </a>
         </div>
       )}

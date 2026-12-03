@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   CalendarDaysIcon,
   UserCircleIcon,
@@ -14,15 +15,15 @@ import SEO from '../components/SEO/SEO';
 import { PICKCOURT_ACCOUNT } from '../utils/pickcourtRoutes';
 
 const primaryTabs = [
-  { to: PICKCOURT_ACCOUNT.bookings, label: '我的預約', icon: CalendarDaysIcon },
-  { to: PICKCOURT_ACCOUNT.vouchers, label: '兌換券', icon: TicketIcon },
-  { to: PICKCOURT_ACCOUNT.balance, label: '積分餘額', icon: CurrencyDollarIcon },
+  { to: PICKCOURT_ACCOUNT.bookings, labelKey: 'pc.account.bookings', icon: CalendarDaysIcon },
+  { to: PICKCOURT_ACCOUNT.vouchers, labelKey: 'pc.account.vouchers', icon: TicketIcon },
+  { to: PICKCOURT_ACCOUNT.balance, labelKey: 'pc.account.balance', icon: CurrencyDollarIcon },
 ];
 
 const secondaryTabs = [
-  { to: PICKCOURT_ACCOUNT.recharge, label: '店鋪充值', icon: CreditCardIcon },
-  { to: PICKCOURT_ACCOUNT.orders, label: '訂單記錄', icon: ShoppingBagIcon },
-  { to: PICKCOURT_ACCOUNT.profile, label: '設定', icon: UserCircleIcon },
+  { to: PICKCOURT_ACCOUNT.recharge, labelKey: 'pc.account.recharge', icon: CreditCardIcon },
+  { to: PICKCOURT_ACCOUNT.orders, labelKey: 'pc.account.orders', icon: ShoppingBagIcon },
+  { to: PICKCOURT_ACCOUNT.profile, labelKey: 'pc.account.settings', icon: UserCircleIcon },
 ];
 
 type Props = {
@@ -33,13 +34,14 @@ type Props = {
 };
 
 const PickCourtMemberLayout: React.FC<Props> = ({ title, subtitle, seoDescription, children }) => {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col pb-24 lg:pb-0">
       <SEO
         title={title}
-        description={seoDescription || `${title} · PickCourt 會員中心`}
+        description={seoDescription || t('pc.account.seoSuffix', { title })}
         url={pathname}
         noindex
       />
@@ -55,7 +57,7 @@ const PickCourtMemberLayout: React.FC<Props> = ({ title, subtitle, seoDescriptio
             <aside className="lg:w-56 shrink-0">
               <nav className="bg-white rounded-xl border border-pickcourt-gold/20 shadow-sm p-2 space-y-3">
                 <div className="space-y-1">
-                  {primaryTabs.map(({ to, label, icon: Icon }) => {
+                  {primaryTabs.map(({ to, labelKey, icon: Icon }) => {
                     const active = pathname === to || pathname.startsWith(`${to}/`);
                     return (
                       <Link
@@ -68,14 +70,14 @@ const PickCourtMemberLayout: React.FC<Props> = ({ title, subtitle, seoDescriptio
                         }`}
                       >
                         <Icon className="w-5 h-5 shrink-0" />
-                        {label}
+                        {t(labelKey)}
                       </Link>
                     );
                   })}
                 </div>
                 <div className="border-t border-slate-100 pt-2 space-y-1">
-                  <p className="px-3 text-[10px] font-semibold uppercase tracking-wide text-gray-400">更多</p>
-                  {secondaryTabs.map(({ to, label, icon: Icon }) => {
+                  <p className="px-3 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{t('pc.account.more')}</p>
+                  {secondaryTabs.map(({ to, labelKey, icon: Icon }) => {
                     const active = pathname === to || pathname.startsWith(`${to}/`);
                     return (
                       <Link
@@ -88,7 +90,7 @@ const PickCourtMemberLayout: React.FC<Props> = ({ title, subtitle, seoDescriptio
                         }`}
                       >
                         <Icon className="w-4 h-4 shrink-0" />
-                        {label}
+                        {t(labelKey)}
                       </Link>
                     );
                   })}

@@ -9,14 +9,16 @@ export const LEGAL_PATHS = {
   safeguards: '/legal',
 } as const;
 
+/** nameKey → i18n `pc.legalNav.*` */
 export const LEGAL_NAV = [
-  { name: '隱私權政策', href: LEGAL_PATHS.privacy },
-  { name: '服務條款', href: LEGAL_PATHS.terms },
-  { name: '退款政策', href: LEGAL_PATHS.refund },
-  { name: 'Cookie 政策', href: LEGAL_PATHS.cookies },
-  { name: '保障與合規', href: LEGAL_PATHS.safeguards },
+  { nameKey: 'pc.legalNav.privacy', href: LEGAL_PATHS.privacy },
+  { nameKey: 'pc.legalNav.terms', href: LEGAL_PATHS.terms },
+  { nameKey: 'pc.legalNav.refund', href: LEGAL_PATHS.refund },
+  { nameKey: 'pc.legalNav.cookies', href: LEGAL_PATHS.cookies },
+  { nameKey: 'pc.legalNav.safeguards', href: LEGAL_PATHS.safeguards },
 ] as const;
 
+/** @deprecated 改用 i18n `pc.legalNav.lastUpdatedValue` */
 export const LEGAL_LAST_UPDATED = '2026年12月';
 
 /**

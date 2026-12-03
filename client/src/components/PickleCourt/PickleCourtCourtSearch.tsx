@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { i18nDateLocale } from '../../i18n';
 import {
   MagnifyingGlassIcon,
   MapPinIcon,
@@ -98,14 +100,18 @@ function maxDateYmd(days = 30) {
 }
 
 /** 首頁日期橫列：今日起 N 日 */
-function buildDateStrip(days = 14): { ymd: string; weekday: string; dayLabel: string; isToday: boolean }[] {
+function buildDateStrip(
+  days: number,
+  locale: string,
+  todayLabel: string
+): { ymd: string; weekday: string; dayLabel: string; isToday: boolean }[] {
   const today = todayYmd();
   const out: { ymd: string; weekday: string; dayLabel: string; isToday: boolean }[] = [];
   for (let i = 0; i < days; i += 1) {
     const d = new Date();
     d.setDate(d.getDate() + i);
     const ymd = hkYmdFromDate(d);
-    const parts = new Intl.DateTimeFormat('zh-HK', {
+    const parts = new Intl.DateTimeFormat(locale, {
       timeZone: 'Asia/Hong_Kong',
       weekday: 'short',
       month: 'numeric',
@@ -116,7 +122,7 @@ function buildDateStrip(days = 14): { ymd: string; weekday: string; dayLabel: st
     const day = parts.find((p) => p.type === 'day')?.value || '';
     out.push({
       ymd,
-      weekday: i === 0 ? '今日' : weekday,
+      weekday: i === 0 ? todayLabel : weekday,
       dayLabel: `${month}/${day}`,
       isToday: ymd === today,
     });
@@ -227,9 +233,11 @@ function SearchResultThumb({
   logo: string;
   storeName: string;
 }) {
+  const { t } = useTranslation();
   const [coverFailed, setCoverFailed] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const showCover = Boolean(cover) && !coverFailed;
+  const noImageLabel = t('pc.searchExtra.noImage');
 
   return (
     <div className="relative w-[88px] h-[88px] sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-slate-100">
@@ -243,10 +251,10 @@ function SearchResultThumb({
       ) : (
         <div
           className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-1.5 text-center"
-          aria-label="暫無圖片"
+          aria-label={noImageLabel}
         >
           <BuildingStorefrontIcon className="h-7 w-7 text-slate-300" />
-          <span className="text-[10px] leading-tight text-slate-400">暫無圖片</span>
+          <span className="text-[10px] leading-tight text-slate-400">{noImageLabel}</span>
         </div>
       )}
       {logo && !logoFailed && (
@@ -269,6 +277,7 @@ type Props = {
 };
 
 const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = false }) => {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialArea = parseAreaParam(syncUrl ? searchParams.get('district') : '');
@@ -338,7 +347,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
       if (isStartTimePast(q.date, q.startTime)) {
         setSearched(true);
         setData(null);
-        setError('不可搜尋已過去的時段，請選擇稍後或明日的時間');
+        setError(t('pc.searchExtra.pastSlot'));
         return;
       }
 
@@ -360,16 +369,16 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           `${apiConfig.API_BASE_URL}/platform/search/courts?${params.toString()}`
         );
         const json = await res.json();
-        if (!res.ok) throw new Error(json.message || '搜尋失敗');
+        if (!res.ok) throw new Error(json.message || t('pc.searchExtra.fail'));
         setData(json);
       } catch (e) {
         setData(null);
-        setError(e instanceof Error ? e.message : '搜尋失敗，請稍後再試');
+        setError(e instanceof Error ? e.message : t('pc.searchExtra.fail'));
       } finally {
         setLoading(false);
       }
     },
-    [region, district, date, startTime, duration, courtType, syncUrl, setSearchParams]
+    [region, district, date, startTime, duration, courtType, syncUrl, setSearchParams, t]
   );
 
   useEffect(() => {
@@ -405,10 +414,28 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
     setStartTime(defaultStartTime(nextDate));
   };
 
-  const courtTypeLabel =
-    COURT_TYPE_OPTIONS.find((o) => o.value === (data?.query.courtType || courtType))?.label || '全部場地';
+  const courtOptionLabel = (value: string, fallback?: string) => {
+    if (!value) return t('pc.search.courtAll');
+    if (value === 'competition') return t('pc.search.courtStandard');
+    if (value === 'training') return t('pc.search.courtNonStandard');
+    if (value === 'solo') return t('pc.search.courtSolo');
+    return fallback || value;
+  };
 
-  const dateStrip = buildDateStrip(14);
+  const regionButtonLabel = (value: string) => {
+    if (!value || value === '全港') return t('pc.search.allHk');
+    if (value === '香港') return t('pc.search.hongKong');
+    if (value === '九龍') return t('pc.search.kowloon');
+    if (value === '新界') return t('pc.search.newTerritories');
+    return value;
+  };
+
+  const courtTypeLabel = courtOptionLabel(
+    data?.query.courtType || courtType,
+    COURT_TYPE_OPTIONS.find((o) => o.value === (data?.query.courtType || courtType))?.label
+  );
+
+  const dateStrip = buildDateStrip(14, i18nDateLocale(), t('pc.search.today'));
 
   const searchForm = (
             <form
@@ -419,7 +446,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
               <div>
                 <div className="flex items-center gap-1.5 mb-2">
                   <MapPinIcon className="h-4 w-4 text-pickcourt-navy/50 shrink-0" />
-                  <p className="text-xs font-semibold text-slate-500">地區</p>
+                  <p className="text-xs font-semibold text-slate-500">{t('pc.search.district')}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {HK_REGION_OPTIONS.map((o) => {
@@ -436,7 +463,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                             : 'bg-slate-100 text-pickcourt-navy hover:bg-slate-200'
                         }`}
                       >
-                        {o.label === '全港' || o.value === '' ? '全港' : o.label}
+                        {regionButtonLabel(o.value)}
                       </button>
                     );
                   })}
@@ -469,7 +496,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-1.5">
                     <CalendarDaysIcon className="h-4 w-4 text-pickcourt-navy/50 shrink-0" />
-                    <p className="text-xs font-semibold text-slate-500">日期</p>
+                    <p className="text-xs font-semibold text-slate-500">{t('pc.search.date')}</p>
                   </div>
                   <input
                     type="date"
@@ -478,7 +505,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                     max={maxDateYmd(30)}
                     onChange={(e) => handleDateChange(e.target.value)}
                     className="text-xs text-slate-500 bg-transparent outline-none"
-                    aria-label="選擇其他日期"
+                    aria-label={t('pc.search.otherDate')}
                   />
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
@@ -505,7 +532,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
 
               {/* 時長 1h / 2h（PRODUCT：無 1.5h） */}
               <div>
-                <p className="text-xs font-semibold text-slate-500 mb-2">時長</p>
+                <p className="text-xs font-semibold text-slate-500 mb-2">{t('pc.search.duration')}</p>
                 <div className="inline-flex w-full sm:w-auto rounded-xl border border-slate-200 overflow-hidden text-sm">
                   <button
                     type="button"
@@ -516,7 +543,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                         : 'bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    1 小時
+                    {t('pc.search.1h')}
                   </button>
                   <button
                     type="button"
@@ -527,7 +554,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                         : 'bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    2 小時
+                    {t('pc.search.2h')}
                   </button>
                 </div>
               </div>
@@ -538,38 +565,38 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                 className="w-full flex items-center justify-center gap-2 rounded-xl bg-pickcourt-gold hover:bg-pickcourt-gold-dark disabled:opacity-60 text-pickcourt-navy-dark font-bold text-base sm:text-lg px-6 py-3.5 transition-colors"
               >
                 <MagnifyingGlassIcon className="h-5 w-5 sm:h-6 sm:w-6" />
-                {loading ? '搵緊空缺…' : '搜尋空缺'}
+                {loading ? t('pc.search.searching') : t('pc.search.submit')}
               </button>
 
               <p className="text-xs text-slate-500 flex items-center gap-1.5">
                 <ClockIcon className="h-3.5 w-3.5 shrink-0" />
-                預設開場 {startTime || '—'}
+                {t('pc.search.defaultStart', { time: startTime || '—' })}
                 {timeOptions.length === 0
-                  ? '（今日已無可用時段，請改明日）'
-                  : '・可展開改開場時間／場類型'}
+                  ? t('pc.search.noSlotsToday')
+                  : t('pc.search.canExpand')}
               </p>
 
               {/* Step B */}
               <div className="space-y-3 border-t border-slate-100 pt-3">
                 {(showMoreFilters || searched) && (
                   <div>
-                    <p className="text-xs font-semibold text-slate-500 mb-2">開始時間</p>
+                    <p className="text-xs font-semibold text-slate-500 mb-2">{t('pc.search.startTime')}</p>
                     <div className="flex gap-2 overflow-x-auto pb-1">
                       {timeOptions.length === 0 ? (
-                        <span className="text-sm text-slate-500">今日已無可用時段</span>
+                        <span className="text-sm text-slate-500">{t('pc.search.noSlots')}</span>
                       ) : (
-                        timeOptions.map((t) => (
+                        timeOptions.map((slot) => (
                           <button
-                            key={t}
+                            key={slot}
                             type="button"
-                            onClick={() => setStartTime(t)}
+                            onClick={() => setStartTime(slot)}
                             className={`shrink-0 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition-colors ${
-                              startTime === t
+                              startTime === slot
                                 ? 'bg-pickcourt-navy text-white'
                                 : 'bg-slate-100 text-pickcourt-navy hover:bg-slate-200'
                             }`}
                           >
-                            {t}
+                            {slot}
                           </button>
                         ))
                       )}
@@ -583,12 +610,12 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                     onClick={() => setShowMoreFilters(true)}
                     className="text-sm text-pickcourt-navy/70 hover:text-pickcourt-navy underline underline-offset-2"
                   >
-                    改開場時間／場地類型
+                    {t('pc.search.moreFilters')}
                   </button>
                 ) : (
                   <div>
                     <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-                      場地類型
+                      {t('pc.search.courtType')}
                     </label>
                     <select
                       value={courtType}
@@ -597,7 +624,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                     >
                       {COURT_TYPE_OPTIONS.map((o) => (
                         <option key={o.value || 'all'} value={o.value}>
-                          {o.label}
+                          {courtOptionLabel(o.value, o.label)}
                         </option>
                       ))}
                     </select>
@@ -627,10 +654,10 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
             <div className="max-w-2xl mb-8">
               <h2 className="text-2xl lg:text-3xl font-bold tracking-tight text-white">
-                搵空缺
+                {t('pc.search.title')}
               </h2>
               <p className="mt-2 text-sm sm:text-base text-sky-200/90 leading-relaxed">
-                揀地區、日期同時長；結果會列出聯盟各店可訂時段。
+                {t('pc.search.subtitle')}
               </p>
             </div>
             <div className="max-w-xl">{searchForm}</div>
@@ -649,20 +676,20 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl lg:max-w-none">
               <h1 className="text-[1.65rem] sm:text-3xl lg:text-4xl xl:text-[2.5rem] font-bold text-white leading-[1.25] tracking-tight max-w-3xl">
-                一鍵搜尋，全港匹克球場地輕鬆預約
+                {t('pc.search.titleStandalone')}
               </h1>
               <p className="mt-3 text-sky-200/90 text-sm sm:text-base lg:text-lg">
-                聯盟場地即時空缺 ・ 活動報名
+                {t('pc.search.subtitleStandalone')}
               </p>
             </div>
             <div className="mt-6 lg:mt-8 lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
               <div className="lg:col-span-7 xl:col-span-6">{searchForm}</div>
               <aside className="hidden lg:block lg:col-span-5 xl:col-span-6 lg:pl-2 lg:pt-2">
                 <p className="text-white/55 text-sm leading-relaxed max-w-sm">
-                  揀地區、日期同打幾耐就搜；開場時間同場類型可稍後再改。結果會以聯盟各店空缺列出。
+                  {t('pc.search.aside')}
                 </p>
                 <p className="mt-4 text-pickcourt-gold/90 text-sm font-medium">
-                  時長：1 小時 / 2 小時
+                  {t('pc.search.durationHint')}
                 </p>
               </aside>
             </div>
@@ -681,8 +708,8 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           )}
 
           {loading && (
-            <div className="py-8 space-y-4" aria-busy="true" aria-label="搵緊場">
-              <p className="text-center text-sm text-gray-500">搵緊場…正查聯盟各店空缺</p>
+            <div className="py-8 space-y-4" aria-busy="true" aria-label={t('pc.search.loading')}>
+              <p className="text-center text-sm text-gray-500">{t('pc.search.loading')}</p>
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
@@ -697,26 +724,29 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
               <div className="mb-8">
                 <h2 className="text-2xl font-bold text-pickcourt-navy">
                   {data.meta.availableCount > 0
-                    ? `找到 ${data.meta.availableCount} 個空缺場地`
-                    : '暫無符合條件的空缺場地'}
+                    ? t('pc.search.found', { count: data.meta.availableCount })
+                    : t('pc.search.noneFound')}
                 </h2>
                 <p className="mt-1 text-gray-500 text-sm">
-                  {data.query.date} · {data.query.startTime} 起 ·{' '}
-                  {Number(data.query.duration) === 120 ? '2 小時' : '1 小時'}
+                  {data.query.date} · {data.query.startTime} {t('pc.searchExtra.summaryFrom')} ·{' '}
+                  {Number(data.query.duration) === 120 ? t('pc.search.2h') : t('pc.search.1h')}
                   {(data.query.district || data.query.region)
-                    ? ` · ${data.query.district || data.query.region}`
-                    : ' · 全港'}
+                    ? ` · ${regionButtonLabel(data.query.district || data.query.region)}`
+                    : ` · ${t('pc.search.allHk')}`}
                   {data.query.courtType ? ` · ${courtTypeLabel}` : ''}
                   {' · '}
-                  已搜尋 {data.meta.storeCount} 間聯盟場地、{data.meta.courtCount} 個場地
+                  {t('pc.searchExtra.summarySearched', {
+                    stores: data.meta.storeCount,
+                    courts: data.meta.courtCount,
+                  })}
                 </p>
               </div>
 
               {data.available.length === 0 ? (
                 <div className="text-center py-12 px-4 bg-gray-50 rounded-2xl border border-gray-100">
                   <BuildingStorefrontIcon className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                  <p className="text-gray-800 font-semibold">呢個時段暫時無空場</p>
-                  <p className="text-sm text-gray-500 mt-1">一鍵改條件再搜，或者改去「訂場」睇全日格子</p>
+                  <p className="text-gray-800 font-semibold">{t('pc.search.emptyTitle')}</p>
+                  <p className="text-sm text-gray-500 mt-1">{t('pc.search.emptyDesc')}</p>
                   <div className="mt-5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
@@ -730,7 +760,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                         void runSearch({ date: next, startTime: defaultStartTime(next) });
                       }}
                     >
-                      改睇明日
+                      {t('pc.searchExtra.tryTomorrow')}
                     </button>
                     <button
                       type="button"
@@ -741,7 +771,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                         void runSearch({ duration: next });
                       }}
                     >
-                      改為{duration === '60' ? '2' : '1'}小時
+                      {t('pc.searchExtra.tryDuration', { hours: duration === '60' ? 2 : 1 })}
                     </button>
                     {areaKey && (
                       <button
@@ -753,7 +783,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                           void runSearch({ region: '', district: '' });
                         }}
                       >
-                        改睇全港
+                        {t('pc.searchExtra.tryAllHk')}
                       </button>
                     )}
                     {courtType && (
@@ -765,7 +795,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                           void runSearch({ courtType: '' });
                         }}
                       >
-                        取消場類型篩選
+                        {t('pc.searchExtra.clearCourtType')}
                       </button>
                     )}
                     {!showMoreFilters && (
@@ -774,14 +804,14 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                         className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-pickcourt-navy hover:border-pickcourt-gold"
                         onClick={() => setShowMoreFilters(true)}
                       >
-                        加場類型篩選
+                        {t('pc.searchExtra.addCourtType')}
                       </button>
                     )}
                     <Link
                       to="/book"
                       className="rounded-full border border-pickcourt-navy bg-pickcourt-navy px-4 py-2 text-sm font-medium text-white"
                     >
-                      改用訂場全日格
+                      {t('pc.searchExtra.useDayGrid')}
                     </Link>
                   </div>
                 </div>
@@ -794,16 +824,18 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                       ) || '';
                     const logo = resolveMediaUrl(item.store.logoUrl) || '';
                     const listPrice = Number(item.pricing?.totalPrice) || 0;
-                    const typeLabel =
+                    const typeLabel = courtOptionLabel(
+                      item.court.type,
                       COURT_TYPE_BADGE_LABEL[item.court.type] ||
-                      COURT_TYPE_OPTIONS.find((o) => o.value === item.court.type)?.label ||
-                      '';
+                        COURT_TYPE_OPTIONS.find((o) => o.value === item.court.type)?.label ||
+                        ''
+                    );
                     const tags: Array<{ text: string; tone: 'gold' | 'green' | 'amber' }> = [];
                     if (item.store.premium?.badge) {
                       tags.push({ text: item.store.premium.badge, tone: 'gold' });
                     }
                     if (item.store.enableVipDiscount) {
-                      tags.push({ text: 'VIP 場租優惠', tone: 'green' });
+                      tags.push({ text: t('pc.searchExtra.vipDiscount'), tone: 'green' });
                     }
                     if (item.pricing?.slotName) {
                       tags.push({ text: item.pricing.slotName, tone: 'amber' });
@@ -844,7 +876,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                                 <p className="text-base sm:text-lg font-bold text-[#0062E3]">
                                   {listPrice > 0 ? `$${listPrice}` : '—'}
                                 </p>
-                                <p className="text-[10px] text-slate-400">時段</p>
+                                <p className="text-[10px] text-slate-400">{t('pc.searchExtra.timeSlot')}</p>
                               </div>
                             </div>
 
@@ -866,19 +898,19 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
 
                             {tags.length > 0 && (
                               <div className="mt-2 flex flex-wrap gap-1.5">
-                                {tags.slice(0, 3).map((t) => (
+                                {tags.slice(0, 3).map((tag) => (
                                   <span
-                                    key={t.text}
-                                    className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${tagClass[t.tone]}`}
+                                    key={tag.text}
+                                    className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${tagClass[tag.tone]}`}
                                   >
-                                    {t.text}
+                                    {tag.text}
                                   </span>
                                 ))}
                               </div>
                             )}
 
                             <span className="mt-auto pt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0062E3]">
-                              立即預約
+                              {t('pc.search.bookNow')}
                               <ArrowRightIcon className="h-3.5 w-3.5" />
                             </span>
                           </div>
@@ -894,7 +926,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
           {!loading && !searched && !embedded && (
             <div className="text-center py-12 text-gray-400">
               <MagnifyingGlassIcon className="h-10 w-10 mx-auto mb-3 opacity-50" />
-              <p>選擇條件後按「搜尋」查看聯盟場地空缺</p>
+              <p>{t('pc.search.placeholder')}</p>
             </div>
           )}
         </div>

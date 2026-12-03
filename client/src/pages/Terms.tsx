@@ -1,14 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import LegalPageShell from '../components/Legal/LegalPageShell';
 import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../constants/platformLegal';
 
-const Terms: React.FC = () => (
+const Terms: React.FC = () => {
+  const { t } = useTranslation();
+  return (
   <LegalPageShell
-    title="服務條款"
-    description="使用 PickCourt 平台、聯盟場地預約、積分及相關服務前，請細閱本條款。"
+    title={t('pc.legalPages.termsTitle')}
+    description={t('pc.legalPages.termsDesc')}
     path={LEGAL_PATHS.terms}
   >
+    {/* 內文暫維持繁體中文 */}
     <section>
       <h2 className="text-xl font-bold text-pickcourt-navy mb-3">1. 接受條款</h2>
       <p>
@@ -103,6 +107,7 @@ const Terms: React.FC = () => (
       </p>
     </section>
   </LegalPageShell>
-);
+  );
+};
 
 export default Terms;

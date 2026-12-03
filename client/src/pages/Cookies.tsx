@@ -1,14 +1,18 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import LegalPageShell from '../components/Legal/LegalPageShell';
 import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../constants/platformLegal';
 
-const Cookies: React.FC = () => (
+const Cookies: React.FC = () => {
+  const { t } = useTranslation();
+  return (
   <LegalPageShell
-    title="Cookie 政策"
-    description="說明 PickCourt 使用的 Cookie／類似技術、用途，以及您如何管理同意。"
+    title={t('pc.legalPages.cookiesTitle')}
+    description={t('pc.legalPages.cookiesDesc')}
     path={LEGAL_PATHS.cookies}
   >
+    {/* 內文暫維持繁體中文 */}
     <section>
       <h2 className="text-xl font-bold text-pickcourt-navy mb-3">1. 甚麼是 Cookie</h2>
       <p>
@@ -76,6 +80,7 @@ const Cookies: React.FC = () => (
       <p>本政策可隨服務變更更新，並於本頁標示最後更新日期。</p>
     </section>
   </LegalPageShell>
-);
+  );
+};
 
 export default Cookies;

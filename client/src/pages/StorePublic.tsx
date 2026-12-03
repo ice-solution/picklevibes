@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import apiConfig from '../config/api';
+import { i18nDateLocale } from '../i18n';
 import SEO from '../components/SEO/SEO';
 import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
 import PickleCourtFooter from '../components/PickleCourt/PickleCourtFooter';
@@ -95,6 +97,7 @@ const fadeUp = {
 };
 
 const StorePublic: React.FC = () => {
+  const { t } = useTranslation();
   const { storeSlug = '' } = useParams<{ storeSlug: string }>();
   const { isConsumerHost } = useStoreTenantHost();
   const [store, setStore] = useState<StorePublicData | null>(null);
@@ -133,7 +136,7 @@ const StorePublic: React.FC = () => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-3">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-pickcourt-gold" />
-        <p className="text-sm text-gray-500">載入場地資料…</p>
+        <p className="text-sm text-gray-500">{t('pc.store.loading')}</p>
       </div>
     );
   }
@@ -143,10 +146,10 @@ const StorePublic: React.FC = () => {
       <div className="min-h-screen flex flex-col bg-slate-50">
         {!isConsumerHost && <PickleCourtNav />}
         <div className="flex-1 flex flex-col items-center justify-center px-4 pt-24">
-          <h1 className="text-2xl font-bold text-gray-900">找不到此場地</h1>
-          <p className="mt-2 text-gray-500 text-sm">場地可能未加入 PickCourt 聯盟或已下架</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('pc.store.notFoundTitle')}</h1>
+          <p className="mt-2 text-gray-500 text-sm">{t('pc.store.notFoundDesc')}</p>
           <Link to={PICKCOURT_HOME} className="mt-6 text-pickcourt-navy font-medium hover:text-pickcourt-gold">
-            返回 PickCourt
+            {t('pc.store.backHome')}
           </Link>
         </div>
         {!isConsumerHost && <PickleCourtFooter />}
@@ -234,7 +237,7 @@ const StorePublic: React.FC = () => {
                   <p className="flex items-start gap-2 text-white/70">
                     <MapPinIcon className="w-4 h-4 shrink-0 mt-0.5 opacity-0" aria-hidden />
                     <span>
-                      <span className="text-white/50">詳細地址：</span>
+                      <span className="text-white/50">{t('pc.store.addressDetail')}</span>
                       {store.address}
                     </span>
                   </p>
@@ -269,28 +272,28 @@ const StorePublic: React.FC = () => {
               style={{ color: primary }}
             >
               <CalendarDaysIcon className="w-5 h-5" />
-              立即預約
+              {t('pc.store.bookNow')}
             </Link>
             <Link
               to={pickcourtHomeHash('search')}
               className="inline-flex items-center gap-2 border border-white/40 text-white font-semibold px-6 py-3 rounded-xl hover:bg-white/10 transition-colors"
             >
-              搜尋其他時段
+              {t('pc.store.searchOther')}
               <ArrowRightIcon className="w-4 h-4" />
             </Link>
           </div>
           {store.enableRecharge !== false && (
             <p className="mt-3 text-xs text-white/70">
-              需要本店積分？
+              {t('pc.store.needCredits')}
               <Link
                 to={`${PICKCOURT_ACCOUNT.recharge}?store=${encodeURIComponent(store.slug)}`}
                 className="underline ml-1 hover:text-white"
               >
-                充值此店（只限本店）
+                {t('pc.store.rechargeStore')}
               </Link>
               {' · '}
               <Link to={PICKCOURT_ACCOUNT.vouchers} className="underline hover:text-white">
-                平台兌換券（全聯盟通用）
+                {t('pc.store.platformVoucher')}
               </Link>
             </p>
           )}
@@ -323,15 +326,15 @@ const StorePublic: React.FC = () => {
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
             <div className="flex items-end justify-between gap-3 mb-5">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">本店活動</h2>
-                <p className="text-sm text-gray-500 mt-1">近期課堂／活動，點入睇詳情同報名</p>
+                <h2 className="text-xl font-bold text-gray-900">{t('pc.store.storeActivities')}</h2>
+                <p className="text-sm text-gray-500 mt-1">{t('pc.store.storeActivitiesDesc')}</p>
               </div>
               <Link
                 to="/activities"
                 className="text-sm font-semibold shrink-0 hover:underline"
                 style={{ color: primary }}
               >
-                全部活動
+                {t('pc.store.allActivities')}
               </Link>
             </div>
             <ul className="space-y-2">
@@ -344,7 +347,7 @@ const StorePublic: React.FC = () => {
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 truncate">{a.title}</p>
                       <p className="mt-0.5 text-xs text-gray-500">
-                        {new Date(a.startDate).toLocaleDateString('zh-HK', {
+                        {new Date(a.startDate).toLocaleDateString(i18nDateLocale(), {
                           month: 'short',
                           day: 'numeric',
                           weekday: 'short',
@@ -365,7 +368,7 @@ const StorePublic: React.FC = () => {
         {/* 3. 簡單介紹 + 設施 + 政策 */}
         {store.intro ? (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">場地介紹</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">{t('pc.store.intro')}</h2>
             <p className="text-gray-700 leading-relaxed whitespace-pre-line">{store.intro}</p>
           </motion.section>
         ) : null}
@@ -384,7 +387,7 @@ const StorePublic: React.FC = () => {
             store.playerReviews.overallLabel ||
             (store.playerReviews.categorySummaries || []).some((b) => b.text)) && (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">球員評價</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-4">{t('pc.store.reviews')}</h2>
             <div className="space-y-4">
               {store.playerReviews.overallLabel && (
                 <p className="text-sm font-medium text-pickcourt-navy">{store.playerReviews.overallLabel}</p>
@@ -410,10 +413,10 @@ const StorePublic: React.FC = () => {
 
         {store.bookingPoliciesResolved && (
           <motion.section {...fadeUp} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-6">訂場政策</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-6">{t('pc.store.policy')}</h2>
             <div className="space-y-6">
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">取消及惡劣天氣</h3>
+                <h3 className="font-semibold text-gray-900 mb-2">{t('pc.store.cancelWeather')}</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
                   {store.bookingPoliciesResolved.cancellationLines.map((line) => (
                     <li key={line}>{line}</li>
@@ -421,7 +424,7 @@ const StorePublic: React.FC = () => {
                 </ul>
               </div>
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">重要提醒</h3>
+                <h3 className="font-semibold text-gray-900 mb-2">{t('pc.store.reminders')}</h3>
                 <ul className="list-disc list-inside text-sm text-gray-700 space-y-1">
                   {store.bookingPoliciesResolved.importantRemindersLines.map((line) => (
                     <li key={line}>{line}</li>

@@ -1,5 +1,6 @@
 import type { Location } from 'react-router-dom';
 import type { User } from '../contexts/AuthContext';
+import i18n from '../i18n';
 import { PICKCOURT_ACCOUNT } from './pickcourtRoutes';
 
 const AUTH_PATHS = new Set([
@@ -65,10 +66,10 @@ export function getAdminPortalPath(user?: User | null): string | null {
 }
 
 export function getAdminPortalLabel(user?: User | null): string {
-  if (!user) return '後台登入';
-  if (user.isPlatformAdmin || user.role === 'admin') return '平台管理';
-  if (user.managedStores?.length) return '店鋪後台';
-  return '後台';
+  if (!user) return i18n.t('pc.admin.login');
+  if (user.isPlatformAdmin || user.role === 'admin') return i18n.t('pc.admin.platform');
+  if (user.managedStores?.length) return i18n.t('pc.admin.store');
+  return i18n.t('pc.admin.generic');
 }
 
 /** 登入後導向目標（唔需要完整 Location） */

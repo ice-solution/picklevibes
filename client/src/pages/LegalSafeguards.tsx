@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import LegalPageShell from '../components/Legal/LegalPageShell';
 import { LEGAL_PATHS, PLATFORM_OPERATOR } from '../constants/platformLegal';
 
@@ -130,12 +131,15 @@ const items: Array<{ title: string; body: React.ReactNode }> = [
   },
 ];
 
-const LegalSafeguards: React.FC = () => (
+const LegalSafeguards: React.FC = () => {
+  const { t } = useTranslation();
+  return (
   <LegalPageShell
-    title="保障與合規"
-    description="對照平台保障要求，說明 PickCourt 已公開的政策與產品做法。"
+    title={t('pc.legalPages.safeguardsTitle')}
+    description={t('pc.legalPages.safeguardsDesc')}
     path={LEGAL_PATHS.safeguards}
   >
+    {/* 內文暫維持繁體中文 */}
     <section>
       <p>
         本頁彙整隱私、條款、退款、Cookie、同意機制、無障礙與資料權利等措施，方便用戶與合作場地查閱。詳細條文以各專頁為準。
@@ -154,6 +158,7 @@ const LegalSafeguards: React.FC = () => (
       ))}
     </ol>
   </LegalPageShell>
-);
+  );
+};
 
 export default LegalSafeguards;
