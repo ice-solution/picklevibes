@@ -1,17 +1,17 @@
 {
   "pc": {
     "nav": {
-      "search": "Find courts",
+      "search": "Search",
       "book": "Book",
-      "activities": "Activities",
+      "activities": "Events",
       "vouchers": "Vouchers",
       "me": "Me",
-      "myBookings": "My bookings",
-      "balance": "Balance",
+      "myBookings": "Bookings",
+      "balance": "Credits",
       "logout": "Log out",
-      "playerLogin": "Player login",
-      "partner": "Partner with us",
-      "partnerB2b": "Venue partnership (B2B)",
+      "playerLogin": "Log in",
+      "partner": "Partner",
+      "partnerB2b": "Venue partnership",
       "menu": "Menu",
       "home": "Home",
       "ariaMain": "Main navigation"
