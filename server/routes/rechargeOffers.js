@@ -59,9 +59,9 @@ router.post('/', [
   body('expiryDate').isISO8601().withMessage('請提供有效的過期日期'),
   body('sortOrder').optional().isInt({ min: 0 }).withMessage('排序順序必須是非負整數'),
   body('bonusRedeemCodes').optional().isArray().withMessage('贈送兌換券必須是數組'),
-  body('bonusRedeemValidDays').optional().isInt({ min: 1, max: 365 }).withMessage('贈券有效天數須為1-365'),
-  body('grantMembershipLevel').optional({ nullable: true }).isIn(['silver', 'gold', 'platinum', null, '']).withMessage('會籍等級無效'),
-  body('grantMembershipMonths').optional({ nullable: true }).isInt({ min: 1, max: 120 }).withMessage('會籍月數須為1-120')
+  body('bonusRedeemValidDays').optional({ values: 'falsy' }).isInt({ min: 1, max: 365 }).withMessage('贈券有效天數須為1-365'),
+  body('grantMembershipLevel').optional({ values: 'falsy' }).isIn(['silver', 'gold', 'platinum']).withMessage('會籍等級無效'),
+  body('grantMembershipMonths').optional({ values: 'falsy' }).isInt({ min: 1, max: 120 }).withMessage('會籍月數須為1-120')
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -139,9 +139,9 @@ router.put('/:id', [
   body('isActive').optional().isBoolean().withMessage('活動狀態必須是布爾值'),
   body('sortOrder').optional().isInt({ min: 0 }).withMessage('排序順序必須是非負整數'),
   body('bonusRedeemCodes').optional().isArray().withMessage('贈送兌換券必須是數組'),
-  body('bonusRedeemValidDays').optional().isInt({ min: 1, max: 365 }).withMessage('贈券有效天數須為1-365'),
-  body('grantMembershipLevel').optional({ nullable: true }).isIn(['silver', 'gold', 'platinum', null, '']).withMessage('會籍等級無效'),
-  body('grantMembershipMonths').optional({ nullable: true }).isInt({ min: 1, max: 120 }).withMessage('會籍月數須為1-120')
+  body('bonusRedeemValidDays').optional({ values: 'falsy' }).isInt({ min: 1, max: 365 }).withMessage('贈券有效天數須為1-365'),
+  body('grantMembershipLevel').optional({ values: 'falsy' }).isIn(['silver', 'gold', 'platinum']).withMessage('會籍等級無效'),
+  body('grantMembershipMonths').optional({ values: 'falsy' }).isInt({ min: 1, max: 120 }).withMessage('會籍月數須為1-120')
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -179,13 +179,25 @@ router.put('/:id', [
       updates.bonusRedeemValidDays = Number(updates.bonusRedeemValidDays);
     }
 
-    if (updates.grantMembershipLevel === '' || updates.grantMembershipLevel === undefined) {
-      if (updates.grantMembershipLevel === '') updates.grantMembershipLevel = null;
-    }
-    if (updates.grantMembershipMonths !== undefined && updates.grantMembershipMonths !== null && updates.grantMembershipMonths !== '') {
-      updates.grantMembershipMonths = Number(updates.grantMembershipMonths);
-    } else if (updates.grantMembershipMonths === '') {
-      updates.grantMembershipMonths = null;
+    if (Object.prototype.hasOwnProperty.call(updates, 'grantMembershipLevel')) {
+      if (!updates.grantMembershipLevel) {
+        updates.grantMembershipLevel = null;
+        updates.grantMembershipMonths = null;
+      } else if (
+        updates.grantMembershipMonths !== undefined &&
+        updates.grantMembershipMonths !== null &&
+        updates.grantMembershipMonths !== ''
+      ) {
+        updates.grantMembershipMonths = Number(updates.grantMembershipMonths);
+      } else {
+        updates.grantMembershipMonths = null;
+      }
+    } else if (Object.prototype.hasOwnProperty.call(updates, 'grantMembershipMonths')) {
+      if (updates.grantMembershipMonths === '' || updates.grantMembershipMonths == null) {
+        updates.grantMembershipMonths = null;
+      } else {
+        updates.grantMembershipMonths = Number(updates.grantMembershipMonths);
+      }
     }
 
     const offer = await RechargeOffer.findByIdAndUpdate(

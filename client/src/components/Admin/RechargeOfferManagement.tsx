@@ -159,6 +159,50 @@ const RechargeOfferManagement: React.FC = () => {
     }
   };
 
+  /** datetime-local 用本地 YYYY-MM-DDTHH:mm */
+  const toDatetimeLocalValue = (iso: string): string => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  /** 後端不接受空字串月數／等級；轉成 null */
+  const buildOfferPayload = () => {
+    const level = formData.grantMembershipLevel || null;
+    const months =
+      level && formData.grantMembershipMonths !== ''
+        ? Number(formData.grantMembershipMonths)
+        : null;
+    return {
+      name: formData.name.trim(),
+      points: Number(formData.points),
+      amount: Number(formData.amount),
+      description: formData.description.trim(),
+      expiryDate: new Date(formData.expiryDate).toISOString(),
+      sortOrder: Number(formData.sortOrder) || 0,
+      bonusRedeemCodes: formData.bonusRedeemCodes,
+      bonusRedeemValidDays: Number(formData.bonusRedeemValidDays) || 30,
+      grantMembershipLevel: level,
+      grantMembershipMonths: months,
+    };
+  };
+
+  const applyServerErrors = (error: any) => {
+    const data = error?.response?.data;
+    if (data?.errors?.length) {
+      const serverErrors: {[key: string]: string} = {};
+      data.errors.forEach((err: any) => {
+        const key = err.path || err.param;
+        if (key) serverErrors[key] = err.msg;
+      });
+      setErrors(serverErrors);
+      alert(data.message || Object.values(serverErrors).join('\n'));
+      return;
+    }
+    alert(data?.message || '操作失敗，請稍後再試');
+  };
+
   const validateForm = (): boolean => {
     const newErrors: {[key: string]: string} = {};
 
@@ -187,9 +231,26 @@ const RechargeOfferManagement: React.FC = () => {
       }
     }
 
+    if (formData.grantMembershipLevel && !formData.grantMembershipMonths) {
+      newErrors.grantMembershipMonths = '已選會籍等級時必須填寫有效月數';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
+
+  const emptyForm = (): RechargeOfferFormData => ({
+    name: '',
+    points: 0,
+    amount: 0,
+    description: '',
+    expiryDate: '',
+    sortOrder: 0,
+    bonusRedeemCodes: [],
+    bonusRedeemValidDays: 30,
+    grantMembershipLevel: '',
+    grantMembershipMonths: '',
+  });
 
   const handleCreateOffer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,30 +260,13 @@ const RechargeOfferManagement: React.FC = () => {
     }
 
     try {
-      await axios.post('/recharge-offers', formData);
+      await axios.post('/recharge-offers', buildOfferPayload());
       setShowCreateModal(false);
-      setFormData({
-        name: '',
-        points: 0,
-        amount: 0,
-        description: '',
-        expiryDate: '',
-        sortOrder: 0,
-        bonusRedeemCodes: [],
-        bonusRedeemValidDays: 30,
-        grantMembershipLevel: '',
-        grantMembershipMonths: '',
-      });
+      setFormData(emptyForm());
       fetchOffers();
     } catch (error: any) {
       console.error('創建充值優惠失敗:', error);
-      if (error.response?.data?.errors) {
-        const serverErrors: {[key: string]: string} = {};
-        error.response.data.errors.forEach((err: any) => {
-          serverErrors[err.path] = err.msg;
-        });
-        setErrors(serverErrors);
-      }
+      applyServerErrors(error);
     }
   };
 
@@ -233,13 +277,14 @@ const RechargeOfferManagement: React.FC = () => {
       points: offer.points,
       amount: offer.amount,
       description: offer.description,
-      expiryDate: offer.expiryDate.split('T')[0],
+      expiryDate: toDatetimeLocalValue(offer.expiryDate),
       sortOrder: offer.sortOrder,
       bonusRedeemCodes: bonusIdsOf(offer),
       bonusRedeemValidDays: offer.bonusRedeemValidDays || 30,
       grantMembershipLevel: offer.grantMembershipLevel || '',
       grantMembershipMonths: offer.grantMembershipMonths ?? '',
     });
+    setErrors({});
     setShowEditModal(true);
   };
 
@@ -251,19 +296,13 @@ const RechargeOfferManagement: React.FC = () => {
     }
 
     try {
-      await axios.put(`/recharge-offers/${editingOffer._id}`, formData);
+      await axios.put(`/recharge-offers/${editingOffer._id}`, buildOfferPayload());
       setShowEditModal(false);
       setEditingOffer(null);
       fetchOffers();
     } catch (error: any) {
       console.error('更新充值優惠失敗:', error);
-      if (error.response?.data?.errors) {
-        const serverErrors: {[key: string]: string} = {};
-        error.response.data.errors.forEach((err: any) => {
-          serverErrors[err.path] = err.msg;
-        });
-        setErrors(serverErrors);
-      }
+      applyServerErrors(error);
     }
   };
 

@@ -52,10 +52,13 @@ const rechargeOfferSchema = new mongoose.Schema({
     min: [1, '贈券有效天數至少為1'],
     max: [365, '贈券有效天數最多365'],
   },
-  /** 充值成功後升級會籍（疊在 VIP 之上；到期回 vip） */
+  /** 充值成功後升級會籍（疊在 VIP 之上；到期回 vip）；null＝不升級 */
   grantMembershipLevel: {
     type: String,
-    enum: ['silver', 'gold', 'platinum'],
+    enum: {
+      values: ['silver', 'gold', 'platinum', null],
+      message: '會籍等級無效',
+    },
     default: null,
   },
   grantMembershipMonths: {
