@@ -110,6 +110,47 @@ const activitySchema = new mongoose.Schema({
     type: Date,
     default: null,
   },
+  /** store＝場館活動；player_meetup＝球友揪團 */
+  origin: {
+    type: String,
+    enum: ['store', 'player_meetup'],
+    default: 'store',
+    index: true,
+  },
+  skillLevel: {
+    type: String,
+    enum: {
+      values: ['casual', 'intermediate', 'advanced', 'open'],
+      message: '程度無效',
+    },
+    default: null,
+  },
+  requiresApproval: {
+    type: Boolean,
+    default: false,
+  },
+  /** 0＝不開放候補 */
+  waitlistCapacity: {
+    type: Number,
+    default: 0,
+    min: [0, '候補名額不能為負'],
+    max: [50, '候補名額最多50'],
+  },
+  visibility: {
+    type: String,
+    enum: ['public', 'unlisted'],
+    default: 'public',
+  },
+  meetupSeriesId: {
+    type: String,
+    default: null,
+    index: true,
+  },
+  meetupWeekIndex: {
+    type: Number,
+    default: null,
+    min: 0,
+  },
 }, {
   timestamps: true
 });
@@ -118,6 +159,7 @@ const activitySchema = new mongoose.Schema({
 activitySchema.index({ startDate: 1 });
 activitySchema.index({ status: 1 });
 activitySchema.index({ registrationDeadline: 1 });
+activitySchema.index({ origin: 1, isActive: 1, startDate: 1 });
 
 // 虛擬字段：檢查是否可報名
 activitySchema.virtual('canRegister').get(function() {

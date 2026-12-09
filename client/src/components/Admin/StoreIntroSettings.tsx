@@ -36,6 +36,8 @@ const StoreIntroSettings: React.FC = () => {
     name: '',
     phone: '',
     address: '',
+    latitude: '',
+    longitude: '',
     district: '',
     areaLabel: '',
     displayListPrice: '',
@@ -82,6 +84,14 @@ const StoreIntroSettings: React.FC = () => {
       name: store.name || '',
       phone: store.phone || '',
       address: store.address || '',
+      latitude:
+        store.latitude != null && Number.isFinite(Number(store.latitude))
+          ? String(store.latitude)
+          : '',
+      longitude:
+        store.longitude != null && Number.isFinite(Number(store.longitude))
+          ? String(store.longitude)
+          : '',
       district: store.district || '',
       areaLabel: store.areaLabel || '',
       displayListPrice:
@@ -134,10 +144,16 @@ const StoreIntroSettings: React.FC = () => {
         form.displayListPrice.trim() === '' ? null : Number(form.displayListPrice);
       const promoPrice =
         form.displayPromoPrice.trim() === '' ? null : Number(form.displayPromoPrice);
+      const lat =
+        form.latitude.trim() === '' ? null : Number(form.latitude);
+      const lng =
+        form.longitude.trim() === '' ? null : Number(form.longitude);
       await axios.put(`/stores/${store._id}`, {
         name: form.name,
         phone: form.phone,
         address: form.address,
+        latitude: lat != null && Number.isFinite(lat) ? lat : null,
+        longitude: lng != null && Number.isFinite(lng) ? lng : null,
         district: form.district || null,
         areaLabel: form.areaLabel.trim(),
         displayListPrice:
@@ -208,6 +224,31 @@ const StoreIntroSettings: React.FC = () => {
           <label className="block text-sm font-medium text-gray-700 mb-1">詳細地址</label>
           <input className="w-full border rounded-md px-3 py-2" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required />
           <p className="mt-1 text-xs text-gray-500">只顯示於店詳情頁；列表／搜尋卡唔會出街門牌。</p>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">緯度（選填）</label>
+            <input
+              type="number"
+              step="any"
+              className="w-full border rounded-md px-3 py-2"
+              placeholder="22.3193"
+              value={form.latitude}
+              onChange={(e) => setForm({ ...form, latitude: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">經度（選填）</label>
+            <input
+              type="number"
+              step="any"
+              className="w-full border rounded-md px-3 py-2"
+              placeholder="114.1694"
+              value={form.longitude}
+              onChange={(e) => setForm({ ...form, longitude: e.target.value })}
+            />
+          </div>
+          <p className="col-span-2 text-xs text-gray-500">用於聯盟搜尋按距離排序；可不填。</p>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">大概位置（公開列表用）</label>

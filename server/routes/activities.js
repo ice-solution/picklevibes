@@ -890,35 +890,54 @@ router.get('/:id', optionalAuth, async (req, res) => {
     });
     
     const totalRegistered = registrations.reduce((sum, reg) => sum + reg.participantCount, 0);
+    const waitlistedCount = await ActivityRegistration.aggregate([
+      { $match: { activity: activity._id, status: 'waitlisted' } },
+      { $group: { _id: null, total: { $sum: '$participantCount' } } },
+    ]).then((rows) => rows[0]?.total || 0);
+    const waitlistCap = Number(activity.waitlistCapacity) || 0;
+    const waitlistSpots = Math.max(0, waitlistCap - waitlistedCount);
     
-    // 檢查當前用戶是否已報名 - 使用參加者列表對比
+    // 檢查當前用戶是否已報名／候補／待審
     let userRegistration = null;
     if (req.user) {
-      // 從參加者列表中查找當前用戶
-      const userReg = registrations.find(reg => reg.user.toString() === req.user.id);
+      const userReg = await ActivityRegistration.findOne({
+        activity: activity._id,
+        user: req.user.id,
+        status: { $in: ['registered', 'waitlisted', 'pending_approval'] },
+      });
       if (userReg) {
         userRegistration = {
           id: userReg._id,
+          status: userReg.status,
           participantCount: userReg.participantCount,
           totalCost: userReg.totalCost,
-          createdAt: userReg.createdAt
+          createdAt: userReg.createdAt,
         };
       }
     }
+
+    const spotsLeft = Math.max(0, activity.maxParticipants - totalRegistered);
+    const canJoinWaitlist =
+      spotsLeft <= 0 && waitlistSpots > 0 && !userRegistration && !activity.isExpired;
+    const canRegister =
+      Boolean(activity.canRegister && spotsLeft > 0 && !userRegistration) ||
+      canJoinWaitlist ||
+      (Boolean(activity.requiresApproval) &&
+        !userRegistration &&
+        !activity.isExpired &&
+        activity.isActive &&
+        (spotsLeft > 0 || waitlistSpots > 0));
     
     res.json({
       ...activity.toObject(),
       totalRegistered,
-      availableSpots: activity.maxParticipants - totalRegistered,
-      userRegistration: userRegistration ? {
-        id: userRegistration._id,
-        participantCount: userRegistration.participantCount,
-        totalCost: userRegistration.totalCost,
-        createdAt: userRegistration.createdAt
-      } : null,
-      canRegister: activity.canRegister,
+      waitlistedCount,
+      waitlistSpots,
+      availableSpots: spotsLeft,
+      userRegistration,
+      canRegister,
       isExpired: activity.isExpired,
-      isFull: activity.isFull
+      isFull: activity.isFull,
     });
   } catch (error) {
     console.error('獲取活動詳情錯誤:', error);
@@ -1180,15 +1199,15 @@ router.post('/:id/register', [
       return res.status(404).json({ message: '活動不存在' });
     }
 
-    // 檢查活動是否可報名
-    if (!activity.canRegister) {
-      if (activity.isExpired) {
-        return res.status(400).json({ message: '活動報名已截止' });
-      }
-      if (activity.isFull) {
-        return res.status(400).json({ message: '活動人數已滿' });
-      }
+    const now = new Date();
+    if (!activity.isActive || activity.status === 'cancelled' || activity.status === 'completed') {
       return res.status(400).json({ message: '活動不可報名' });
+    }
+    if (now > activity.registrationDeadline) {
+      return res.status(400).json({ message: '活動報名已截止' });
+    }
+    if (now > activity.endDate) {
+      return res.status(400).json({ message: '活動已結束' });
     }
 
     // 檢查用戶是否已報名
@@ -1197,11 +1216,11 @@ router.post('/:id/register', [
       user: userId
     });
 
-    if (existingRegistration) {
+    if (existingRegistration && ['registered', 'waitlisted', 'pending_approval'].includes(existingRegistration.status)) {
       return res.status(400).json({ message: '您已經報名此活動' });
     }
 
-    // 檢查剩餘名額
+    // 檢查剩餘名額／候補
     const currentRegistrations = await ActivityRegistration.find({
       activity: activityId,
       status: 'registered'
@@ -1209,21 +1228,37 @@ router.post('/:id/register', [
 
     const totalRegistered = currentRegistrations.reduce((sum, reg) => sum + reg.participantCount, 0);
     const availableSpots = activity.maxParticipants - totalRegistered;
+    const waitlistCap = Number(activity.waitlistCapacity) || 0;
+    const waitlisted = await ActivityRegistration.find({
+      activity: activityId,
+      status: 'waitlisted',
+    });
+    const waitlistUsed = waitlisted.reduce((sum, reg) => sum + reg.participantCount, 0);
+    const waitlistSpots = Math.max(0, waitlistCap - waitlistUsed);
 
-    if (participantCount > availableSpots) {
-      return res.status(400).json({ 
-        message: `人數已到上限，剩餘名額：${availableSpots}人` 
-      });
+    let regStatus = 'registered';
+    if (activity.requiresApproval) {
+      regStatus = 'pending_approval';
+    } else if (participantCount > availableSpots) {
+      if (waitlistSpots >= participantCount) {
+        regStatus = 'waitlisted';
+      } else {
+        return res.status(400).json({
+          message: `人數已到上限，剩餘名額：${Math.max(0, availableSpots)}人` +
+            (waitlistCap > 0 ? `；候補剩餘：${waitlistSpots}人` : ''),
+        });
+      }
     }
 
-    // 計算總費用
+    // 計算總費用（審核中／候補先唔扣款；正式 registered 先扣）
     const baseCost = activity.price * participantCount;
     let totalCost = baseCost;
     let discountAmount = 0;
     let redeemCode = null;
+    const chargeNow = regStatus === 'registered';
 
     // 處理兌換碼
-    if (redeemCodeId) {
+    if (redeemCodeId && chargeNow) {
       redeemCode = await RedeemCode.findById(redeemCodeId);
       
       if (!redeemCode || !redeemCode.isValid()) {
@@ -1258,86 +1293,109 @@ router.post('/:id/register', [
       totalCost = baseCost - discountAmount;
     }
 
-    // 檢查用戶積分餘額
-    const userBalance = await UserBalance.findOne({ user: userId });
-    if (!userBalance || userBalance.balance < totalCost) {
-      return res.status(400).json({ 
-        message: '積分餘額不足，請先充值' 
-      });
-    }
+    if (chargeNow && totalCost > 0) {
+      // 檢查用戶積分餘額
+      const userBalance = await UserBalance.findOne({ user: userId });
+      if (!userBalance || userBalance.balance < totalCost) {
+        return res.status(400).json({ 
+          message: '積分餘額不足，請先充值' 
+        });
+      }
 
-    // 扣除積分並記錄交易
-    await userBalance.deductBalance(
-      totalCost,
-      `活動報名 - ${activity.title}${discountAmount > 0 ? ` (已使用兌換碼，折扣 ${discountAmount} 積分)` : ''}`,
-      null
-    );
+      // 扣除積分並記錄交易
+      await userBalance.deductBalance(
+        totalCost,
+        `活動報名 - ${activity.title}${discountAmount > 0 ? ` (已使用兌換碼，折扣 ${discountAmount} 積分)` : ''}`,
+        null
+      );
 
-    // 如果使用了兌換碼，記錄使用並更新統計
-    if (redeemCode && discountAmount > 0) {
-      await consumeRedeemCodeOnce({
-        redeemCodeId,
-        userId,
-        orderType: 'activity',
-        orderId: activityId,
-        originalAmount: baseCost,
-        discountAmount,
-        finalAmount: totalCost,
-        ipAddress: req.ip,
-        userAgent: req.get('User-Agent'),
-      });
+      // 如果使用了兌換碼，記錄使用並更新統計
+      if (redeemCode && discountAmount > 0) {
+        await consumeRedeemCodeOnce({
+          redeemCodeId,
+          userId,
+          orderType: 'activity',
+          orderId: activityId,
+          originalAmount: baseCost,
+          discountAmount,
+          finalAmount: totalCost,
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent'),
+        });
+      }
+    } else if (!chargeNow) {
+      totalCost = 0;
+      discountAmount = 0;
     }
 
     // 創建報名記錄
-    const registration = new ActivityRegistration({
-      activity: activityId,
-      user: userId,
-      participantCount,
-      totalCost,
-      contactInfo,
-      notes
-    });
+    const registration = existingRegistration && existingRegistration.status === 'cancelled'
+      ? existingRegistration
+      : new ActivityRegistration({
+          activity: activityId,
+          user: userId,
+        });
+    registration.participantCount = participantCount;
+    registration.totalCost = chargeNow ? totalCost : baseCost;
+    registration.contactInfo = contactInfo;
+    registration.notes = notes;
+    registration.status = regStatus;
+    registration.paymentStatus = chargeNow ? (totalCost > 0 ? 'paid' : 'paid') : 'pending';
+    registration.cancelledAt = null;
+    registration.cancellationReason = undefined;
 
     await registration.save();
 
-    // 更新活動當前報名人數
-    activity.currentParticipants = totalRegistered + participantCount;
-    await activity.save();
-
-    // 發送報名確認電郵
-    try {
-      const activityData = activity.toObject ? activity.toObject() : activity;
-      const registrationData = {
-        _id: registration._id,
-        participantCount,
-        totalCost,
-        contactInfo,
-        notes,
-        createdAt: registration.createdAt
-      };
-
-      await emailService.sendActivityRegistrationEmail(
-        {
-          name: req.user.name,
-          email: req.user.email,
-          phone: req.user.phone
-        },
-        activityData,
-        registrationData
-      );
-    } catch (emailError) {
-      console.error('發送活動報名確認電郵失敗:', emailError);
+    // 更新活動當前報名人數（只計 registered）
+    if (regStatus === 'registered') {
+      activity.currentParticipants = totalRegistered + participantCount;
+      await activity.save();
     }
 
-    console.log(`🎯 用戶報名活動: ${req.user.name} 報名 ${activity.title}，人數: ${participantCount}，原價: ${baseCost}積分，${discountAmount > 0 ? `折扣: ${discountAmount}積分，` : ''}實付: ${totalCost}積分`);
+    if (regStatus === 'registered') {
+      // 發送報名確認電郵
+      try {
+        const activityData = activity.toObject ? activity.toObject() : activity;
+        const registrationData = {
+          _id: registration._id,
+          participantCount,
+          totalCost: chargeNow ? totalCost : registration.totalCost,
+          contactInfo,
+          notes,
+          createdAt: registration.createdAt
+        };
+
+        await emailService.sendActivityRegistrationEmail(
+          {
+            name: req.user.name,
+            email: req.user.email,
+            phone: req.user.phone
+          },
+          activityData,
+          registrationData
+        );
+      } catch (emailError) {
+        console.error('發送活動報名確認電郵失敗:', emailError);
+      }
+    }
+
+    console.log(`🎯 用戶報名活動: ${req.user.name} 報名 ${activity.title}，狀態: ${regStatus}，人數: ${participantCount}`);
+
+    const statusMessage =
+      regStatus === 'pending_approval'
+        ? '已提交，等待主揪審核'
+        : regStatus === 'waitlisted'
+          ? '正額已滿，已加入候補'
+          : '報名成功';
 
     res.status(201).json({
-      message: '報名成功',
+      message: statusMessage,
       registration: {
         id: registration._id,
         activity: activity.title,
+        status: regStatus,
         participantCount,
-        totalCost,
+        totalCost: registration.totalCost,
         contactInfo,
         notes,
         createdAt: registration.createdAt

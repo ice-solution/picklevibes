@@ -44,6 +44,8 @@ type SearchResult = {
     policySnippet?: string | null;
     enableVipDiscount?: boolean;
     premium?: { badge?: string; headline?: string } | null;
+    latitude?: number | null;
+    longitude?: number | null;
   };
   court: {
     id: string;
@@ -61,6 +63,14 @@ type SearchResult = {
   bookingUrl?: string;
 };
 
+type StoreSearchGroup = {
+  store: SearchResult['store'] & { latitude?: number | null; longitude?: number | null };
+  availableCourtCount: number;
+  priceFrom: number | null;
+  distanceKm: number | null;
+  courts: SearchResult[];
+};
+
 type SearchResponse = {
   query: {
     district: string;
@@ -69,9 +79,18 @@ type SearchResponse = {
     startTime: string;
     duration: number;
     courtType: string;
+    lat?: number | null;
+    lng?: number | null;
   };
   available: SearchResult[];
-  meta: { storeCount: number; courtCount: number; availableCount: number };
+  byStore?: StoreSearchGroup[];
+  meta: {
+    storeCount: number;
+    courtCount: number;
+    availableCount: number;
+    availableStoreCount?: number;
+    sortedByDistance?: boolean;
+  };
 };
 
 const ALL_TIME_OPTIONS = Array.from({ length: 15 }, (_, i) => {
@@ -296,6 +315,8 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState<SearchResponse | null>(null);
+  const [expandedStoreId, setExpandedStoreId] = useState<string | null>(null);
+  const [userGeo, setUserGeo] = useState<{ lat: number; lng: number } | null>(null);
   /** Step B：搜尋後或主動展開先顯示場類型 */
   const [showMoreFilters, setShowMoreFilters] = useState(
     () => Boolean(syncUrl && searchParams.get('courtType'))
@@ -322,6 +343,19 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
       setStartTime(date === todayYmd() ? defaultStartTime(date) : opts[0] || '10:00');
     }
   }, [date, startTime]);
+
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserGeo({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        /* 拒絕定位則沿用價錢／地區排序 */
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+    );
+  }, []);
 
   const runSearch = useCallback(
     async (
@@ -354,6 +388,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
       setLoading(true);
       setError('');
       setSearched(true);
+      setExpandedStoreId(null);
 
       const params = new URLSearchParams({
         district: q.district,
@@ -362,6 +397,10 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
         duration: q.duration,
       });
       if (q.courtType) params.set('courtType', q.courtType);
+      if (userGeo) {
+        params.set('lat', String(userGeo.lat));
+        params.set('lng', String(userGeo.lng));
+      }
       if (syncUrl) setSearchParams(params, { replace: true });
 
       try {
@@ -378,7 +417,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
         setLoading(false);
       }
     },
-    [region, district, date, startTime, duration, courtType, syncUrl, setSearchParams, t]
+    [region, district, date, startTime, duration, courtType, syncUrl, setSearchParams, t, userGeo]
   );
 
   useEffect(() => {
@@ -724,7 +763,13 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
               <div className="mb-8">
                 <h2 className="text-2xl font-bold text-pickcourt-navy">
                   {data.meta.availableCount > 0
-                    ? t('pc.search.found', { count: data.meta.availableCount })
+                    ? t('pc.search.foundStores', {
+                        stores:
+                          data.meta.availableStoreCount ??
+                          data.byStore?.length ??
+                          data.meta.storeCount,
+                        courts: data.meta.availableCount,
+                      })
                     : t('pc.search.noneFound')}
                 </h2>
                 <p className="mt-1 text-gray-500 text-sm">
@@ -739,6 +784,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                     stores: data.meta.storeCount,
                     courts: data.meta.courtCount,
                   })}
+                  {data.meta.sortedByDistance ? ` · ${t('pc.search.sortedByDistance')}` : ''}
                 </p>
               </div>
 
@@ -817,104 +863,150 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
                 </div>
               ) : (
                 <ul className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden">
-                  {data.available.map((item) => {
+                  {(data.byStore && data.byStore.length > 0
+                    ? data.byStore
+                    : data.available.reduce<StoreSearchGroup[]>((acc, item) => {
+                        const existing = acc.find((g) => g.store.id === item.store.id);
+                        if (existing) {
+                          existing.availableCourtCount += 1;
+                          existing.courts.push(item);
+                          const p = Number(item.pricing?.totalPrice);
+                          if (Number.isFinite(p) && (existing.priceFrom == null || p < existing.priceFrom)) {
+                            existing.priceFrom = p;
+                          }
+                        } else {
+                          acc.push({
+                            store: item.store,
+                            availableCourtCount: 1,
+                            priceFrom: Number(item.pricing?.totalPrice) || null,
+                            distanceKm: null,
+                            courts: [item],
+                          });
+                        }
+                        return acc;
+                      }, [])
+                  ).map((group) => {
                     const cover =
                       resolveMediaUrl(
-                        item.store.coverImage || item.court.image || item.store.bannerUrl || item.store.logoUrl
+                        group.store.coverImage ||
+                          group.courts[0]?.court.image ||
+                          group.store.bannerUrl ||
+                          group.store.logoUrl
                       ) || '';
-                    const logo = resolveMediaUrl(item.store.logoUrl) || '';
-                    const listPrice = Number(item.pricing?.totalPrice) || 0;
-                    const typeLabel = courtOptionLabel(
-                      item.court.type,
-                      COURT_TYPE_BADGE_LABEL[item.court.type] ||
-                        COURT_TYPE_OPTIONS.find((o) => o.value === item.court.type)?.label ||
-                        ''
-                    );
-                    const tags: Array<{ text: string; tone: 'gold' | 'green' | 'amber' }> = [];
-                    if (item.store.premium?.badge) {
-                      tags.push({ text: item.store.premium.badge, tone: 'gold' });
-                    }
-                    if (item.store.enableVipDiscount) {
-                      tags.push({ text: t('pc.searchExtra.vipDiscount'), tone: 'green' });
-                    }
-                    if (item.pricing?.slotName) {
-                      tags.push({ text: item.pricing.slotName, tone: 'amber' });
-                    }
-                    if (item.store.premium?.headline) {
-                      tags.push({ text: item.store.premium.headline, tone: 'gold' });
-                    }
-                    const tagClass = {
-                      gold: 'bg-amber-50 text-amber-800',
-                      green: 'bg-emerald-50 text-emerald-800',
-                      amber: 'bg-orange-50 text-orange-800',
-                    } as const;
-
+                    const logo = resolveMediaUrl(group.store.logoUrl) || '';
+                    const expanded = expandedStoreId === group.store.id;
+                    const priceFrom = group.priceFrom;
                     return (
-                      <li key={`${item.court.id}-${item.startTime}`}>
-                        <Link
-                          to={allianceBookingPath(item, data.query)}
-                          className="flex gap-3 p-3 sm:p-4 hover:bg-slate-50 transition-colors"
+                      <li key={group.store.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedStoreId(expanded ? null : group.store.id)
+                          }
+                          className="w-full text-left flex gap-3 p-3 sm:p-4 hover:bg-slate-50 transition-colors"
                         >
                           <SearchResultThumb
                             cover={cover}
                             logo={logo}
-                            storeName={item.store.name}
+                            storeName={group.store.name}
                           />
-
                           <div className="flex-1 min-w-0 flex flex-col">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="font-bold text-pickcourt-navy text-[15px] sm:text-base line-clamp-1">
-                                  {item.store.name}
+                                  {group.store.name}
                                 </p>
-                                <p className="mt-0.5 text-xs text-slate-500 line-clamp-1">
-                                  {item.court.name}
-                                  {typeLabel ? ` · ${typeLabel}` : ''}
+                                <p className="mt-0.5 text-xs text-slate-500">
+                                  {t('pc.search.courtsAvailable', {
+                                    count: group.availableCourtCount,
+                                  })}
+                                  {group.distanceKm != null
+                                    ? ` · ${group.distanceKm} km`
+                                    : ''}
                                 </p>
                               </div>
                               <div className="text-right shrink-0">
                                 <p className="text-base sm:text-lg font-bold text-[#0062E3]">
-                                  {listPrice > 0 ? `$${listPrice}` : '—'}
+                                  {priceFrom != null && priceFrom > 0
+                                    ? t('pc.search.priceFrom', { price: priceFrom })
+                                    : '—'}
                                 </p>
-                                <p className="text-[10px] text-slate-400">{t('pc.searchExtra.timeSlot')}</p>
+                                <p className="text-[10px] text-slate-400">
+                                  {t('pc.searchExtra.timeSlot')}
+                                </p>
                               </div>
                             </div>
-
                             <p className="mt-1.5 text-xs text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
                               <span>
-                                {item.startTime}–{item.endTime}
+                                {data.query.startTime}
+                                {group.courts[0]?.endTime
+                                  ? `–${group.courts[0].endTime}`
+                                  : ''}
                               </span>
-                              {(item.store.areaLabel ||
-                                item.store.district ||
-                                item.store.region) && (
+                              {(group.store.areaLabel ||
+                                group.store.district ||
+                                group.store.region) && (
                                 <span className="inline-flex items-center gap-0.5">
                                   <MapPinIcon className="h-3 w-3" />
-                                  {item.store.areaLabel ||
-                                    item.store.district ||
-                                    item.store.region}
+                                  {group.store.areaLabel ||
+                                    group.store.district ||
+                                    group.store.region}
                                 </span>
                               )}
                             </p>
-
-                            {tags.length > 0 && (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {tags.slice(0, 3).map((tag) => (
-                                  <span
-                                    key={tag.text}
-                                    className={`text-[11px] font-medium px-1.5 py-0.5 rounded ${tagClass[tag.tone]}`}
-                                  >
-                                    {tag.text}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
                             <span className="mt-auto pt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#0062E3]">
-                              {t('pc.search.bookNow')}
-                              <ArrowRightIcon className="h-3.5 w-3.5" />
+                              {expanded
+                                ? t('pc.search.hideCourts')
+                                : t('pc.search.showCourts')}
+                              <ArrowRightIcon
+                                className={`h-3.5 w-3.5 transition-transform ${
+                                  expanded ? 'rotate-90' : ''
+                                }`}
+                              />
                             </span>
                           </div>
-                        </Link>
+                        </button>
+                        {expanded && (
+                          <ul className="border-t border-slate-100 bg-slate-50/80">
+                            {group.courts.map((item) => {
+                              const typeLabel = courtOptionLabel(
+                                item.court.type,
+                                COURT_TYPE_BADGE_LABEL[item.court.type] ||
+                                  COURT_TYPE_OPTIONS.find((o) => o.value === item.court.type)
+                                    ?.label ||
+                                  ''
+                              );
+                              const listPrice = Number(item.pricing?.totalPrice) || 0;
+                              return (
+                                <li key={`${item.court.id}-${item.startTime}`}>
+                                  <Link
+                                    to={allianceBookingPath(item, data.query)}
+                                    className="flex items-center justify-between gap-3 px-4 py-3 sm:pl-[7.5rem] hover:bg-white transition-colors"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-semibold text-pickcourt-navy truncate">
+                                        {item.court.name}
+                                        {typeLabel ? ` · ${typeLabel}` : ''}
+                                      </p>
+                                      <p className="text-xs text-slate-500">
+                                        {item.startTime}–{item.endTime}
+                                      </p>
+                                    </div>
+                                    <div className="text-right shrink-0">
+                                      <p className="text-sm font-bold text-[#0062E3]">
+                                        {listPrice > 0 ? `$${listPrice}` : '—'}
+                                      </p>
+                                      <span className="text-[11px] font-semibold text-[#0062E3] inline-flex items-center gap-0.5">
+                                        {t('pc.search.bookNow')}
+                                        <ArrowRightIcon className="h-3 w-3" />
+                                      </span>
+                                    </div>
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
                       </li>
                     );
                   })}

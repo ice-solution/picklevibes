@@ -53,6 +53,7 @@ import AccountVoucher from './pages/pickcourt/AccountVoucher';
 import PickCourtBook from './pages/pickcourt/PickCourtBook';
 import PickCourtMe from './pages/pickcourt/PickCourtMe';
 import PickCourtActivities from './pages/pickcourt/PickCourtActivities';
+import PickCourtCreateMeetup from './pages/pickcourt/PickCourtCreateMeetup';
 import PickCourtBottomNav from './components/PickleCourt/PickCourtBottomNav';
 import { PickCourtMemberRedirect, PickCourtOrderDetailRedirect } from './components/PickleCourt/PickCourtMemberRedirect';
 import { PICKCOURT_ACCOUNT } from './utils/pickcourtRoutes';
@@ -155,38 +156,11 @@ function AppShell() {
                     </ProtectedRoute>
                   } 
                 />
-                <Route 
-                  path="/booking" 
-                  element={
-                    <ProtectedRoute>
-                      <Booking />
-                    </ProtectedRoute>
-                  } 
-                />
-                <Route
-                  path="/booking/:storeSlug"
-                  element={
-                    <ProtectedRoute>
-                      <Booking />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/booking/:storeSlug/:courtSlug"
-                  element={
-                    <ProtectedRoute>
-                      <Booking />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/booking/:storeSlug/:courtSlug/:date"
-                  element={
-                    <ProtectedRoute>
-                      <Booking />
-                    </ProtectedRoute>
-                  }
-                />
+                {/* 訪客可先睇位／價錢；落訂／付款喺 BookingSummary 先要求登入 */}
+                <Route path="/booking" element={<Booking />} />
+                <Route path="/booking/:storeSlug" element={<Booking />} />
+                <Route path="/booking/:storeSlug/:courtSlug" element={<Booking />} />
+                <Route path="/booking/:storeSlug/:courtSlug/:date" element={<Booking />} />
                 {/* Deep link 分享：/lai-chi-kok/match-court/2026-06-13 — 須在靜態路由之後、catch-all 之前 */}
                 <Route path="/login" element={<Login />} />
                 <Route path="/store/:storeSlug/login" element={<Login />} />
@@ -382,6 +356,10 @@ function AppShell() {
                   }
                 />
                 <Route path="/activities" element={<PickCourtActivities />} />
+                <Route
+                  path="/activities/new"
+                  element={<PickCourtCreateMeetup />}
+                />
                 <Route path="/activities/:id" element={<ActivityDetail />} />
                 <Route
                   path="/activities/:id/register"
@@ -434,14 +412,7 @@ function AppShell() {
                     </ProtectedRoute>
                   } 
                 />
-                <Route
-                  path="/:storeSlug/:courtSlug/:date"
-                  element={
-                    <ProtectedRoute>
-                      <Booking />
-                    </ProtectedRoute>
-                  }
-                />
+                <Route path="/:storeSlug/:courtSlug/:date" element={<Booking />} />
                 {/* 店鋪公開頁 canonical：/:slug（須在靜態路由之後、catch-all 之前） */}
                 <Route path="/:storeSlug" element={<StorePublicSlugRoute />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

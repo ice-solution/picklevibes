@@ -12,6 +12,7 @@ import {
 import PickleCourtNav from '../components/PickleCourt/PickleCourtNav';
 import PickleCourtFooter from '../components/PickleCourt/PickleCourtFooter';
 import PickleCourtCourtSearch from '../components/PickleCourt/PickleCourtCourtSearch';
+import NearbySoonStores from '../components/PickleCourt/NearbySoonStores';
 import PickCourtPremium from '../components/PickleCourt/PickCourtPremium';
 import PickCourtAllianceActivities from '../components/PickleCourt/PickCourtAllianceActivities';
 import { resolveMediaUrl } from '../utils/storeBrandUtils';
@@ -92,6 +93,8 @@ const PickleCourtHome: React.FC = () => {
       <PickleCourtNav />
 
       <PickleCourtCourtSearch embedded syncUrl />
+
+      <NearbySoonStores />
 
       <PickCourtAllianceActivities />
 

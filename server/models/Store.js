@@ -28,6 +28,19 @@ const storeSchema = new mongoose.Schema({
     trim: true,
     maxlength: [200, '地址不能超過200個字符'],
   },
+  /** 可選：搜尋距離排序用（WGS84） */
+  latitude: {
+    type: Number,
+    default: null,
+    min: [-90, '緯度無效'],
+    max: [90, '緯度無效'],
+  },
+  longitude: {
+    type: Number,
+    default: null,
+    min: [-180, '經度無效'],
+    max: [180, '經度無效'],
+  },
   /** 香港 18 區（PickCourt 聯盟搜尋用） */
   district: {
     type: String,

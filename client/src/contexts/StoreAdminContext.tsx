@@ -6,6 +6,8 @@ export type StoreProfile = {
   name: string;
   slug: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   district?: string | null;
   phone?: string;
   allianceEnabled?: boolean;

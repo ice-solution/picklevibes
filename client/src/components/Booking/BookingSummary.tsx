@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useBooking } from '../../contexts/BookingContext';
 import { buildAccountRechargeUrl } from '../../utils/pickcourtRoutes';
 import { useAuth } from '../../contexts/AuthContext';
@@ -49,6 +50,8 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
 }) => {
   const { createBooking, selectedStore } = useBooking();
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const enableVipDiscount = storeAppliesVipDiscount(selectedStore);
   const showVipPromo = enableVipDiscount && user?.membershipLevel !== 'vip';
   const applyVipDiscount = enableVipDiscount && user?.membershipLevel === 'vip';
@@ -133,7 +136,9 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
 
   const handleSubmit = async () => {
     if (!user) {
-      alert('請先登入');
+      navigate('/login', {
+        state: { from: { pathname: location.pathname, search: location.search, hash: location.hash } },
+      });
       return;
     }
     if (!soleNoticeAcknowledged) {
@@ -496,8 +501,15 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
       </div>
 
       {!user && (
-        <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl px-3 py-2.5">
-          請先登入以完成預約
+        <p className="text-sm text-amber-900 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5">
+          可先睇位同價錢；落訂前請先{' '}
+          <Link
+            to="/login"
+            state={{ from: { pathname: location.pathname, search: location.search, hash: location.hash } }}
+            className="font-semibold underline underline-offset-2"
+          >
+            登入
+          </Link>
         </p>
       )}
     </div>

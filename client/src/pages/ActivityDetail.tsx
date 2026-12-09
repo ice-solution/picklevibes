@@ -65,8 +65,15 @@ interface Activity {
   isFull: boolean;
   totalRegistered: number;
   availableSpots: number;
+  waitlistedCount?: number;
+  waitlistCapacity?: number;
+  waitlistSpots?: number;
+  origin?: string;
+  skillLevel?: string | null;
+  requiresApproval?: boolean;
   userRegistration?: {
     id: string;
+    status?: string;
     participantCount: number;
     totalCost: number;
     createdAt: string;
@@ -191,23 +198,27 @@ const ActivityDetail: React.FC = () => {
   const canRegister = () => {
     if (!user) return false;
     if (!activity) return false;
-    if (activity.userRegistration) return false; // 已報名
-    // 以前端時間動態判斷：非 upcoming 一律不可報名
+    if (activity.userRegistration) return false;
     const derived = getDerivedStatus(activity);
     if (derived !== 'upcoming') return false;
-    // 同時保留後端虛擬欄位條件
-    return activity.canRegister && activity.availableSpots > 0 && !activity.isExpired;
+    if (activity.isExpired) return false;
+    if (activity.availableSpots > 0) return true;
+    return (activity.waitlistSpots || 0) > 0;
   };
 
   const getRegisterButtonText = () => {
     if (!activity) return '';
+    const regStatus = activity.userRegistration?.status;
+    if (regStatus === 'pending_approval') return '待主揪審核';
+    if (regStatus === 'waitlisted') return '已加入候補';
     if (activity.userRegistration) return '你已報名';
     const derived = getDerivedStatus(activity);
     if (derived === 'completed') return '已完結';
     if (derived === 'ongoing') return '進行中';
     if (activity.isExpired) return '報名已截止';
-    if (activity.isFull) return '人數已滿';
-    if (activity.availableSpots <= 0) return '人數已到上限';
+    if (activity.availableSpots <= 0 && (activity.waitlistSpots || 0) > 0) return '加入候補';
+    if (activity.isFull || activity.availableSpots <= 0) return '人數已滿';
+    if (activity.requiresApproval) return '申請報名';
     return '立即報名';
   };
 
@@ -629,7 +640,7 @@ const ActivityDetail: React.FC = () => {
               </div>
             )}
 
-            {activity.isFull && !activity.isExpired && (
+            {activity.isFull && !activity.isExpired && (activity.waitlistSpots || 0) <= 0 && (
               <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <div className="flex">
                   <ExclamationTriangleIcon className="h-5 w-5 text-yellow-400 mr-2 mt-0.5" />
@@ -637,6 +648,29 @@ const ActivityDetail: React.FC = () => {
                     活動人數已滿，無法再報名
                   </p>
                 </div>
+              </div>
+            )}
+            {activity.isFull && !activity.isExpired && (activity.waitlistSpots || 0) > 0 && !activity.userRegistration && (
+              <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div className="flex">
+                  <ExclamationTriangleIcon className="h-5 w-5 text-amber-500 mr-2 mt-0.5" />
+                  <p className="text-amber-900 text-sm">
+                    正額已滿，仍可加入候補（剩餘 {activity.waitlistSpots} 位）
+                  </p>
+                </div>
+              </div>
+            )}
+            {activity.userRegistration?.status === 'pending_approval' && (
+              <div className="mt-4 bg-sky-50 border border-sky-200 rounded-lg p-4 text-sm text-sky-900">
+                已提交報名，等待主揪審核
+              </div>
+            )}
+            {activity.userRegistration?.status === 'waitlisted' && (
+              <div className="mt-4 bg-violet-50 border border-violet-200 rounded-lg p-4 text-sm text-violet-900">
+                你已在候補名單
+                {(activity.waitlistedCount || 0) > 0
+                  ? `（目前候補 ${activity.waitlistedCount} 人）`
+                  : ''}
               </div>
             )}
           </div>

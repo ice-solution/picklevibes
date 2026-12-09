@@ -541,7 +541,7 @@ router.get('/by-slug/:slug', async (req, res) => {
     if (!forLogin) filter.isActive = true;
     const store = await Store.findOne(filter)
       .select(
-        'name slug address phone district areaLabel displayListPrice displayPromoPrice allianceEnabled branding operatingHours sortOrder enableHikAccess enableRecharge enableVipDiscount enableSoloAddon isChainStore bookingPolicies platformFeePercent playerReviews venueFacilities'
+        'name slug address latitude longitude phone district areaLabel displayListPrice displayPromoPrice allianceEnabled branding operatingHours sortOrder enableHikAccess enableRecharge enableVipDiscount enableSoloAddon isChainStore bookingPolicies platformFeePercent playerReviews venueFacilities'
       );
     if (!store) {
       return res.status(404).json({ message: '店鋪不存在' });

@@ -139,6 +139,14 @@ function serializeStore(store, court = null) {
         : null,
     region: regionOfDistrict(store.district),
     allianceEnabled: Boolean(store.allianceEnabled),
+    latitude:
+      store.latitude != null && Number.isFinite(Number(store.latitude))
+        ? Number(store.latitude)
+        : null,
+    longitude:
+      store.longitude != null && Number.isFinite(Number(store.longitude))
+        ? Number(store.longitude)
+        : null,
     logoUrl: b.logoUrl || null,
     bannerUrl: b.bannerUrl || null,
     tagline: b.tagline || null,
@@ -429,6 +437,78 @@ async function searchLocalStore(store, { date, startTime, durationNum, courtType
   return rows;
 }
 
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (d) => (Number(d) * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function buildByStore(available, { userLat = null, userLng = null } = {}) {
+  const map = new Map();
+  for (const item of available) {
+    const sid = item?.store?.id || item?.store?._id;
+    if (!sid) continue;
+    const key = String(sid);
+    if (!map.has(key)) {
+      map.set(key, {
+        store: item.store,
+        availableCourtCount: 0,
+        priceFrom: null,
+        courts: [],
+        distanceKm: null,
+      });
+    }
+    const row = map.get(key);
+    row.availableCourtCount += 1;
+    row.courts.push(item);
+    const price = Number(item.pricing?.totalPrice);
+    if (Number.isFinite(price) && price >= 0) {
+      if (row.priceFrom == null || price < row.priceFrom) row.priceFrom = price;
+    }
+  }
+
+  const hasUserGeo =
+    userLat != null &&
+    userLng != null &&
+    Number.isFinite(Number(userLat)) &&
+    Number.isFinite(Number(userLng));
+
+  const byStore = [...map.values()].map((row) => {
+    const lat = row.store?.latitude;
+    const lng = row.store?.longitude;
+    if (
+      hasUserGeo &&
+      lat != null &&
+      lng != null &&
+      Number.isFinite(Number(lat)) &&
+      Number.isFinite(Number(lng))
+    ) {
+      row.distanceKm = Math.round(haversineKm(userLat, userLng, lat, lng) * 10) / 10;
+    }
+    row.courts.sort((a, b) => (a.pricing?.totalPrice ?? 999999) - (b.pricing?.totalPrice ?? 999999));
+    return row;
+  });
+
+  byStore.sort((a, b) => {
+    const da = a.distanceKm;
+    const db = b.distanceKm;
+    if (da != null && db != null && da !== db) return da - db;
+    if (da != null && db == null) return -1;
+    if (da == null && db != null) return 1;
+    const pa = a.priceFrom ?? 999999;
+    const pb = b.priceFrom ?? 999999;
+    if (pa !== pb) return pa - pb;
+    return String(a.store?.name || '').localeCompare(String(b.store?.name || ''), 'zh-Hant');
+  });
+
+  return byStore;
+}
+
 function finalizeSearchResponse({
   districtKey,
   date,
@@ -439,6 +519,8 @@ function finalizeSearchResponse({
   courtCount,
   results,
   availabilitySource,
+  userLat = null,
+  userLng = null,
 }) {
   const available = results.filter((r) => r.available);
   const unavailable = results.filter((r) => !r.available);
@@ -449,6 +531,8 @@ function finalizeSearchResponse({
     return priceA - priceB;
   });
 
+  const byStore = buildByStore(available, { userLat, userLng });
+
   return {
     query: {
       district: districtKey,
@@ -457,15 +541,20 @@ function finalizeSearchResponse({
       startTime,
       duration: durationNum,
       courtType,
+      lat: userLat,
+      lng: userLng,
     },
     results,
     available,
     unavailable,
+    byStore,
     meta: {
       storeCount: stores.length,
       courtCount,
       availableCount: available.length,
+      availableStoreCount: byStore.length,
       availabilitySource,
+      sortedByDistance: userLat != null && userLng != null,
     },
   };
 }
@@ -507,8 +596,14 @@ async function searchAllianceCourtAvailability({
   startTime,
   duration = 60,
   courtType = '',
+  lat = null,
+  lng = null,
 }) {
   const durationNum = validateSearchParams({ date, startTime, duration });
+  const userLat =
+    lat != null && lat !== '' && Number.isFinite(Number(lat)) ? Number(lat) : null;
+  const userLng =
+    lng != null && lng !== '' && Number.isFinite(Number(lng)) ? Number(lng) : null;
 
   const maxAdvanceDays = await getMaxAdvanceDaysForRole('user');
   const window = evaluateBookingDateWindow(date, maxAdvanceDays);
@@ -539,17 +634,22 @@ async function searchAllianceCourtAvailability({
         startTime,
         duration: durationNum,
         courtType,
+        lat: userLat,
+        lng: userLng,
       },
       results: [],
       available: [],
       unavailable: [],
+      byStore: [],
       meta: {
         storeCount: 0,
         courtCount: 0,
         availableCount: 0,
+        availableStoreCount: 0,
         availabilitySource: 'none',
         chainStoreCount: 0,
         localStoreCount: 0,
+        sortedByDistance: false,
       },
     };
   }
@@ -625,13 +725,150 @@ async function searchAllianceCourtAvailability({
     courtCount: resultChunks.length,
     results: resultChunks,
     availabilitySource: sources.length ? sources.join('+') : 'none',
+    userLat,
+    userLng,
   });
   merged.meta.chainStoreCount = chainStores.length;
   merged.meta.localStoreCount = localStores.length;
   return merged;
 }
 
+/**
+ * 主頁「附近即將有空」：由下一個整點起掃描未來 horizonHours 內、duration 分鐘空缺。
+ */
+async function searchNearbySoonAvailability({
+  lat = null,
+  lng = null,
+  horizonHours = 2,
+  duration = 60,
+} = {}) {
+  const horizon = Math.min(4, Math.max(1, Number(horizonHours) || 2));
+  const durationNum = Number(duration) === 120 ? 120 : 60;
+  const userLat =
+    lat != null && lat !== '' && Number.isFinite(Number(lat)) ? Number(lat) : null;
+  const userLng =
+    lng != null && lng !== '' && Number.isFinite(Number(lng)) ? Number(lng) : null;
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Hong_Kong',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const get = (type) => parts.find((p) => p.type === type)?.value;
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  const hourNow = Number(get('hour'));
+  const minuteNow = Number(get('minute'));
+
+  let startHour = minuteNow === 0 ? hourNow : hourNow + 1;
+  if (startHour < 8) startHour = 8;
+  const scannedSlots = [];
+  for (let h = startHour; h <= 22 && scannedSlots.length < horizon; h += 1) {
+    // 時段開始須落在「而家起計 horizonHours」內
+    const minutesFromNow = h * 60 - (hourNow * 60 + minuteNow);
+    if (minutesFromNow < 0) continue;
+    if (minutesFromNow > horizon * 60) break;
+    scannedSlots.push(`${String(h).padStart(2, '0')}:00`);
+  }
+
+  if (scannedSlots.length === 0) {
+    return {
+      query: { date, horizonHours: horizon, duration: durationNum, lat: userLat, lng: userLng },
+      byStore: [],
+      meta: {
+        storeCount: 0,
+        availableStoreCount: 0,
+        sortedByDistance: false,
+        scannedSlots: [],
+      },
+    };
+  }
+
+  /** storeId → aggregated card */
+  const storeMap = new Map();
+  let lastStoreCount = 0;
+
+  for (const startTime of scannedSlots) {
+    let data;
+    try {
+      data = await searchAllianceCourtAvailability({
+        district: '',
+        date,
+        startTime,
+        duration: durationNum,
+        courtType: '',
+        lat: userLat,
+        lng: userLng,
+      });
+    } catch (err) {
+      if (err.code === 'PAST_SLOT') continue;
+      throw err;
+    }
+    lastStoreCount = data.meta?.storeCount || lastStoreCount;
+    for (const group of data.byStore || []) {
+      const sid = String(group.store?.id || '');
+      if (!sid) continue;
+      const cheapestCourt = (group.courts || [])[0];
+      const bookingUrl =
+        cheapestCourt?.bookingUrl ||
+        (cheapestCourt
+          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${date}?startTime=${startTime}&duration=${durationNum}`
+          : null);
+      if (!storeMap.has(sid)) {
+        storeMap.set(sid, {
+          store: group.store,
+          availableCourtCount: group.availableCourtCount,
+          priceFrom: group.priceFrom,
+          distanceKm: group.distanceKm,
+          nextSlot: {
+            date,
+            startTime,
+            endTime: cheapestCourt?.endTime || addMinutesToTime(startTime, durationNum),
+          },
+          bookingUrl,
+        });
+      }
+      // 已有更早時段則保留；只更新場數／價錢若更好唔改 nextSlot
+    }
+  }
+
+  let byStore = [...storeMap.values()];
+  byStore.sort((a, b) => {
+    const da = a.distanceKm;
+    const db = b.distanceKm;
+    if (da != null && db != null && da !== db) return da - db;
+    if (da != null && db == null) return -1;
+    if (da == null && db != null) return 1;
+    const ta = a.nextSlot?.startTime || '99:99';
+    const tb = b.nextSlot?.startTime || '99:99';
+    if (ta !== tb) return ta.localeCompare(tb);
+    return (a.priceFrom ?? 999999) - (b.priceFrom ?? 999999);
+  });
+  byStore = byStore.slice(0, 12);
+
+  return {
+    query: {
+      date,
+      horizonHours: horizon,
+      duration: durationNum,
+      lat: userLat,
+      lng: userLng,
+    },
+    byStore,
+    meta: {
+      storeCount: lastStoreCount,
+      availableStoreCount: byStore.length,
+      sortedByDistance: userLat != null && userLng != null,
+      scannedSlots,
+    },
+  };
+}
+
 module.exports = {
   searchAllianceCourtAvailability,
+  searchNearbySoonAvailability,
   addMinutesToTime,
 };

@@ -36,7 +36,7 @@ const activityRegistrationSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['registered', 'cancelled', 'completed'],
+    enum: ['registered', 'cancelled', 'completed', 'waitlisted', 'pending_approval'],
     default: 'registered'
   },
   paymentStatus: {
