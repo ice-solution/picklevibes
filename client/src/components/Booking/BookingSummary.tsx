@@ -20,6 +20,13 @@ import {
   extraServiceUnitLabel,
   type StoreExtraService,
 } from '../../utils/bookingExtras';
+import {
+  calcExtraLineAmount,
+  calcExtrasTotal as calcCourtExtrasTotal,
+  durationHoursFromSlot,
+  formatExtraPriceLabel,
+  type CourtExtraService,
+} from '../../utils/courtExtraServices';
 import { 
   CalendarDaysIcon, 
   ClockIcon, 
@@ -51,6 +58,7 @@ interface BookingSummaryProps {
   storeExtraServices?: StoreExtraService[];
   selectedExtraServiceIds?: string[];
   onToggleExtraService?: (id: string) => void;
+  courtExtraAvailability?: Record<string, boolean>;
   storeName?: string;
   storeAddress?: string;
 }
@@ -71,6 +79,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
   storeExtraServices = [],
   selectedExtraServiceIds = [],
   onToggleExtraService,
+  courtExtraAvailability = {},
   storeName,
   storeAddress,
 }) => {
@@ -162,12 +171,36 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
   };
 
   const durationMinutes = calculateDuration();
-  const soloCourtFee = includeSoloCourt ? calculateSoloCourtFee(durationMinutes) : 0;
-  const { lines: extraLines, extrasTotal } = calculateExtrasTotal(
+  const courtCatalog: CourtExtraService[] = (court?.extraServices || []).filter(
+    (s: CourtExtraService) => s && s.isActive !== false
+  );
+  const hasCourtKindExtras = courtCatalog.some((s) => s.kind === 'court');
+  const visibleCourtExtras = courtCatalog.filter((svc) => {
+    if (svc.kind !== 'court') return true;
+    return courtExtraAvailability[String(svc._id)] === true;
+  });
+  const courtHours = durationHoursFromSlot(timeSlot?.start, timeSlot?.end);
+  const courtExtrasTotal = calcCourtExtrasTotal(
+    courtCatalog,
+    selectedExtraServiceIds,
+    courtHours
+  );
+  const useLegacySolo = includeSoloCourt && !hasCourtKindExtras;
+  const soloCourtFee = useLegacySolo ? calculateSoloCourtFee(durationMinutes) : 0;
+  const { lines: storeExtraLines, extrasTotal: storeExtrasTotal } = calculateExtrasTotal(
     storeExtraServices,
     selectedExtraServiceIds,
     durationMinutes
   );
+  const courtExtraLines = courtCatalog
+    .filter((s) => selectedExtraServiceIds.includes(String(s._id)))
+    .map((s) => ({
+      serviceId: String(s._id),
+      name: s.title,
+      amount: calcExtraLineAmount(s, courtHours),
+    }));
+  const extraLines = [...storeExtraLines, ...courtExtraLines];
+  const extrasTotal = storeExtrasTotal + courtExtrasTotal;
   const courtListPrice = availability?.pricing?.totalPrice || 0;
   const bookingDurationHours = soloCourtFeeHours(durationMinutes);
   // 兌換碼／總計用 VIP 後應付總價（含單人場／額外服務），唔好用牌價原價
@@ -179,8 +212,13 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
     return total + soloCourtFee + extrasTotal;
   })();
   const hasStoreExtras = storeExtraServices.length > 0 && !!onToggleExtraService;
-  const showExtraBlock =
-    (court?.type === 'competition' && soloCourtAvailable && !!onToggleSoloCourt) || hasStoreExtras;
+  const hasVisibleCourtExtras = visibleCourtExtras.length > 0 && !!onToggleExtraService;
+  const showLegacySolo =
+    !hasCourtKindExtras &&
+    court?.type === 'competition' &&
+    soloCourtAvailable &&
+    !!onToggleSoloCourt;
+  const showExtraBlock = showLegacySolo || hasStoreExtras || hasVisibleCourtExtras;
 
   // 將 24:00 轉換為 00:00
   const normalizeTime = (time: string) => {
@@ -226,7 +264,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
         }],
         totalPlayers: bookingData.totalPlayers,
         specialRequests: specialRequests.trim() || undefined,
-        includeSoloCourt: includeSoloCourt || false,
+        includeSoloCourt: useLegacySolo || false,
         extraServiceIds: selectedExtraServiceIds,
         // 添加兌換碼信息
         redeemCodeId: redeemData?.id || undefined
@@ -453,7 +491,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
               {t('bookingPage.bookingSummary.extraService')}
             </h3>
 
-            {court?.type === 'competition' && soloCourtAvailable && onToggleSoloCourt && (
+            {showLegacySolo && onToggleSoloCourt && (
               <div>
                 <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                   <div className="flex items-center space-x-3">
@@ -495,6 +533,47 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                 )}
               </div>
             )}
+
+            {visibleCourtExtras.map((svc) => {
+              const id = String(svc._id);
+              const checked = selectedExtraServiceIds.includes(id);
+              const preview = calcExtraLineAmount(svc, courtHours);
+              return (
+                <div
+                  key={id}
+                  className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
+                >
+                  <div className="flex items-center space-x-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      id={`court-extra-${id}`}
+                      checked={checked}
+                      onChange={() => onToggleExtraService?.(id)}
+                      className="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 rounded focus:ring-primary-500"
+                    />
+                    <label
+                      htmlFor={`court-extra-${id}`}
+                      className="text-sm font-medium text-gray-900 truncate"
+                    >
+                      {svc.title}
+                      {svc.kind === 'court' && (
+                        <span className="ml-1 text-xs font-normal text-gray-500">
+                          （與主場同時段）
+                        </span>
+                      )}
+                    </label>
+                  </div>
+                  <div className="text-right shrink-0 pl-3">
+                    <div className="text-sm text-gray-500">{t('bookingPage.bookingSummary.extraFee')}</div>
+                    <div className="text-lg font-semibold text-primary-600">
+                      {checked
+                        ? `${preview} ${t('common.currency')}`
+                        : formatExtraPriceLabel(svc)}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
 
             {hasStoreExtras &&
               storeExtraServices.map((svc) => {
@@ -540,7 +619,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                 );
               })}
 
-            {hasStoreExtras && (
+            {(hasStoreExtras || hasVisibleCourtExtras) && (
               <p className="text-xs text-amber-700">額外服務不享 VIP／會員折扣</p>
             )}
           </div>
@@ -577,7 +656,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                 <span className="font-medium">{availability.pricing?.totalPrice || 0} {t('common.currency')}</span>
               </div>
               
-              {includeSoloCourt && (
+              {useLegacySolo && (
                 <div className="flex justify-between">
                   <span className="text-gray-600">{t('bookingPage.bookingSummary.soloCourtFee')}</span>
                   <span className="font-medium">{soloCourtFee} {t('common.currency')}</span>

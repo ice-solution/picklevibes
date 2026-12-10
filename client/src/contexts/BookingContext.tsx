@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useRef, ReactNode } from 'react';
 import axios from 'axios';
 import apiConfig from '../config/api';
+import type { CourtExtraService } from '../utils/courtExtraServices';
+import { targetCourtIdOf } from '../utils/courtExtraServices';
 
 export const BOOKING_STORE_STORAGE_KEY = 'picklevibes_selected_store_id';
 
@@ -57,6 +59,7 @@ interface Court {
     alt: string;
     isPrimary: boolean;
   }>;
+  extraServices?: CourtExtraService[];
 }
 
 interface Player {
@@ -108,6 +111,7 @@ interface BookingContextType {
   includeSoloCourt: boolean;
   soloCourtAvailable: boolean;
   selectedExtraServiceIds: string[];
+  courtExtraAvailability: Record<string, boolean>;
   loading: boolean;
   error: string | null;
   
@@ -119,6 +123,7 @@ interface BookingContextType {
   checkAvailability: (courtId: string, date: string, startTime: string, endTime: string) => Promise<any>;
   checkBatchAvailability: (courtId: string, date: string, timeSlots: Array<{startTime: string, endTime: string}>) => Promise<any>;
   checkSoloCourtAvailability: (date: string, startTime: string, endTime: string) => Promise<boolean>;
+  refreshCourtExtraAvailability: (date: string, startTime: string, endTime: string) => Promise<void>;
   createBooking: (bookingData: CreateBookingData) => Promise<Booking>;
   cancelBooking: (bookingId: string, reason?: string) => Promise<void>;
   setSelectedCourt: (court: Court | null) => void;
@@ -158,6 +163,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [includeSoloCourt, setIncludeSoloCourt] = useState(false);
   const [soloCourtAvailable, setSoloCourtAvailable] = useState(false);
   const [selectedExtraServiceIds, setSelectedExtraServiceIds] = useState<string[]>([]);
+  const [courtExtraAvailability, setCourtExtraAvailability] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
@@ -272,9 +278,14 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const checkSoloCourtAvailability = useCallback(async (date: string, startTime: string, endTime: string) => {
     try {
-      console.log('🔍 檢查單人場可用性:', { date, startTime, endTime });
-      
-      // 找到單人場
+      const hasCourtKind = (selectedCourt?.extraServices || []).some(
+        (s) => s && s.isActive !== false && s.kind === 'court'
+      );
+      if (hasCourtKind) {
+        setSoloCourtAvailable(false);
+        return false;
+      }
+
       const selectedStoreId = selectedCourt
         ? (typeof selectedCourt.store === 'object' ? selectedCourt.store?._id : selectedCourt.store)
         : selectedStore?._id;
@@ -287,30 +298,20 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
               : court.store === selectedStoreId))
       );
       if (!soloCourt) {
-        console.log('❌ 找不到單人場');
         setSoloCourtAvailable(false);
         return false;
       }
 
-      console.log('📋 找到單人場:', soloCourt.name);
-
-      // 只檢查時間衝突，不檢查營業時間（因為是連同比賽場一起租用）
       const response = await axios.get(`/courts/${soloCourt._id}/availability`, {
         params: { date, startTime, endTime }
       });
-      
-      console.log('📡 API 回應:', response.data);
-      
-      // 如果 API 返回不可用，檢查是否只是營業時間問題
+
       if (!response.data.available && response.data.reason === '場地在該時間段不開放') {
-        console.log('✅ 忽略營業時間限制，允許 24 小時');
-        // 營業時間限制，但對於連同比賽場租用，我們允許 24 小時
         setSoloCourtAvailable(true);
         return true;
       }
-      
+
       const isAvailable = response.data.available;
-      console.log('🎯 單人場可用性:', isAvailable);
       setSoloCourtAvailable(isAvailable);
       return isAvailable;
     } catch (error: any) {
@@ -319,6 +320,57 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
       return false;
     }
   }, [courts, selectedCourt, selectedStore?._id]);
+
+  const refreshCourtExtraAvailability = useCallback(
+    async (date: string, startTime: string, endTime: string) => {
+      const catalog = (selectedCourt?.extraServices || []).filter(
+        (s) => s && s.isActive !== false
+      );
+      if (!catalog.length) {
+        setCourtExtraAvailability({});
+        return;
+      }
+      const next: Record<string, boolean> = {};
+      await Promise.all(
+        catalog.map(async (svc) => {
+          const id = String(svc._id);
+          if (svc.kind !== 'court') {
+            next[id] = true;
+            return;
+          }
+          const targetId = targetCourtIdOf(svc);
+          if (!targetId) {
+            next[id] = false;
+            return;
+          }
+          try {
+            const response = await axios.get(`/courts/${targetId}/availability`, {
+              params: { date, startTime, endTime },
+            });
+            if (
+              !response.data.available &&
+              response.data.reason === '場地在該時間段不開放'
+            ) {
+              next[id] = true;
+              return;
+            }
+            next[id] = Boolean(response.data.available);
+          } catch {
+            next[id] = false;
+          }
+        })
+      );
+      setCourtExtraAvailability(next);
+      setSelectedExtraServiceIds((prev) => prev.filter((id) => next[id] !== false));
+    },
+    [selectedCourt]
+  );
+
+  const handleSetSelectedCourt = useCallback((court: Court | null) => {
+    setSelectedCourt(court);
+    setCourtExtraAvailability({});
+    setIncludeSoloCourt(false);
+  }, []);
 
   const createBooking = useCallback(async (bookingData: CreateBookingData): Promise<Booking> => {
     try {
@@ -370,6 +422,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     includeSoloCourt,
     soloCourtAvailable,
     selectedExtraServiceIds,
+    courtExtraAvailability,
     loading,
     error,
     fetchStores,
@@ -379,9 +432,10 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     checkAvailability,
     checkBatchAvailability,
     checkSoloCourtAvailability,
+    refreshCourtExtraAvailability,
     createBooking,
     cancelBooking,
-    setSelectedCourt,
+    setSelectedCourt: handleSetSelectedCourt,
     setSelectedDate,
     setSelectedTimeSlot,
     setPlayers,
@@ -401,6 +455,7 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     includeSoloCourt,
     soloCourtAvailable,
     selectedExtraServiceIds,
+    courtExtraAvailability,
     loading,
     error,
     fetchStores,
@@ -410,8 +465,10 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     checkAvailability,
     checkBatchAvailability,
     checkSoloCourtAvailability,
+    refreshCourtExtraAvailability,
     createBooking,
     cancelBooking,
+    handleSetSelectedCourt,
     setIncludeSoloCourt,
     setSelectedExtraServiceIds,
     toggleExtraServiceId,

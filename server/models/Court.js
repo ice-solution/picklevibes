@@ -107,6 +107,52 @@ const courtSchema = new mongoose.Schema({
     alt: String,
     isPrimary: { type: Boolean, default: false }
   }],
+  /**
+   * 此場可勾選的額外服務（教練／發球機／同時加租另一場等）
+   * kind=addon：純加價；kind=court：須指定 targetCourt，訂場時先查該場可否同時間預約
+   */
+  extraServices: {
+    type: [
+      {
+        title: {
+          type: String,
+          required: true,
+          trim: true,
+          maxlength: [80, '服務標題不能超過80個字符'],
+        },
+        price: {
+          type: Number,
+          required: true,
+          min: [0, '價格不能為負數'],
+          default: 0,
+        },
+        unit: {
+          type: String,
+          enum: ['per_booking', 'per_hour'],
+          default: 'per_booking',
+        },
+        kind: {
+          type: String,
+          enum: ['addon', 'court'],
+          default: 'addon',
+        },
+        targetCourt: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'Court',
+          default: null,
+        },
+        isActive: {
+          type: Boolean,
+          default: true,
+        },
+        sortOrder: {
+          type: Number,
+          default: 0,
+        },
+      },
+    ],
+    default: [],
+  },
   /** 場地級 Tuya 設備（一場可多掣：燈、冷氣等） */
   enableTuyaAutomation: {
     type: Boolean,

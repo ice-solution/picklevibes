@@ -28,6 +28,125 @@ const {
   resolveMaxAdvanceDays,
 } = require('../utils/memberBenefits');
 const { calculateSoloCourtFee } = require('../utils/soloCourtFee');
+const { resolveCourtExtras } = require('../utils/courtExtraServices');
+
+async function createLinkedExtraCourtBooking({
+  targetCourtDoc,
+  bookingUserId,
+  storeId,
+  bookingDate,
+  calculatedEndDate,
+  startTime,
+  endTime,
+  duration,
+  players,
+  totalPlayers,
+  title,
+  bypassRestrictions,
+  isVip,
+  isMember,
+  bookingUser,
+}) {
+  const conflict = await Booking.checkTimeConflict(
+    targetCourtDoc._id,
+    bookingDate,
+    startTime,
+    endTime
+  );
+  if (conflict) {
+    const err = new Error(`額外場地「${targetCourtDoc.name}」在該時間段已被預約`);
+    err.status = 400;
+    throw err;
+  }
+
+  const userObjectId =
+    typeof bookingUserId === 'string'
+      ? new mongoose.Types.ObjectId(bookingUserId)
+      : bookingUserId;
+  const courtObjectId =
+    typeof targetCourtDoc._id === 'string'
+      ? new mongoose.Types.ObjectId(targetCourtDoc._id)
+      : targetCourtDoc._id;
+
+  const tempLinked = new Booking({
+    user: userObjectId,
+    court: courtObjectId,
+    date: bookingDate,
+    endDate: calculatedEndDate,
+    startTime,
+    endTime,
+    duration,
+    players,
+    totalPlayers,
+    specialRequests: `${title} - 與主場地同時段使用`,
+    includeSoloCourt: false,
+    bypassRestrictions,
+    status: 'confirmed',
+  });
+  tempLinked.calculatePrice(targetCourtDoc, isMember);
+
+  const linkedData = {
+    user: userObjectId,
+    store: storeId,
+    court: courtObjectId,
+    date: bookingDate,
+    endDate: calculatedEndDate,
+    startTime,
+    endTime,
+    duration,
+    players,
+    totalPlayers,
+    specialRequests: `${title} - 與主場地同時段使用`,
+    includeSoloCourt: false,
+    bypassRestrictions,
+    noUserBalanceDebited: !!bypassRestrictions,
+    status: 'confirmed',
+    payment: {
+      status: 'paid',
+      method: bypassRestrictions ? 'admin_waived' : 'points',
+      paidAt: new Date(),
+      pointsDeducted: 0,
+      originalPrice: tempLinked.pricing.totalPrice,
+      discount: isVip ? Math.round(tempLinked.pricing.totalPrice * 0.2) : 0,
+    },
+    pricing: {
+      basePrice: tempLinked.pricing.basePrice,
+      memberDiscount: tempLinked.pricing.memberDiscount,
+      totalPrice: isVip
+        ? applyBookingVipDiscount(
+            tempLinked.pricing.totalPrice,
+            bookingUser,
+            new Date(),
+            duration
+          )
+        : tempLinked.pricing.totalPrice,
+      originalPrice: tempLinked.pricing.totalPrice,
+      pointsDeducted: 0,
+      vipDiscount: isVip
+        ? Math.round(
+            tempLinked.pricing.totalPrice -
+              applyBookingVipDiscount(
+                tempLinked.pricing.totalPrice,
+                bookingUser,
+                new Date(),
+                duration
+              )
+          )
+        : 0,
+      soloCourtFee: 0,
+    },
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  if (bypassRestrictions) {
+    const result = await Booking.collection.insertOne(linkedData);
+    return Booking.findById(result.insertedId);
+  }
+  const doc = new Booking(linkedData);
+  await doc.save();
+  return doc;
+}
 const {
   settleBookingWithPoints,
   settleBookingWithExternalPayment,
@@ -322,16 +441,63 @@ router.post('/', [
     // 計算價格
     tempBooking.calculatePrice(courtDoc, isMember);
 
-    // 店鋪額外服務（純加價，不佔場、不享 VIP）
+    // 店鋪額外服務（純加價）＋場地額外服務（可含佔場）
     const storeForExtras = await Store.findById(courtDoc.store).select('extraServices name').lean();
-    const { lines: bookingExtras, extrasTotal } = resolveBookingExtras(
+    const storeResolved = resolveBookingExtras(
       storeForExtras?.extraServices,
       extraServiceIds,
       duration
     );
+    const courtResolved = resolveCourtExtras(
+      courtDoc.extraServices || [],
+      extraServiceIds,
+      duration
+    );
+    const bookingExtras = [
+      ...storeResolved.lines,
+      ...courtResolved.lines.map((l) => ({
+        serviceId: l.serviceId,
+        name: l.title,
+        unit: l.unit,
+        unitPrice: l.unitPrice,
+        quantity: l.quantity,
+        amount: l.amount,
+        kind: l.kind,
+        targetCourt: l.targetCourt,
+      })),
+    ];
+    const extrasTotal = storeResolved.extrasTotal + courtResolved.extrasTotal;
+
+    const hasCourtKindExtras = (courtDoc.extraServices || []).some(
+      (s) => s && s.isActive !== false && s.kind === 'court'
+    );
+    const useLegacySolo = Boolean(includeSoloCourt) && !hasCourtKindExtras;
+
+    for (const occ of courtResolved.courtOccupancies) {
+      const targetId = occ.targetCourt?._id || occ.targetCourt;
+      const targetCourtDoc = await Court.findById(targetId);
+      if (!targetCourtDoc || String(targetCourtDoc.store) !== String(courtDoc.store)) {
+        return res.status(400).json({ message: `額外場地「${occ.title}」設定無效` });
+      }
+      if (!isAdminBooking && (!targetCourtDoc.isActive || !targetCourtDoc.isAvailable())) {
+        return res.status(400).json({ message: `額外場地「${targetCourtDoc.name}」目前不可用` });
+      }
+      const conflict = await Booking.checkTimeConflict(
+        targetCourtDoc._id,
+        date,
+        startTime,
+        endTime
+      );
+      if (conflict) {
+        return res.status(400).json({
+          message: `額外場地「${targetCourtDoc.name}」在該時間段已被預約`,
+        });
+      }
+      occ._targetCourtDoc = targetCourtDoc;
+    }
     
-    // 計算實際需要扣除的積分（主場 VIP 8 折；單人場／額外服務另計且不折扣）
-    const soloCourtFee = includeSoloCourt ? calculateSoloCourtFee(duration) : 0;
+    // 計算實際需要扣除的積分（主場 VIP 折扣；單人場／額外服務另計且不折扣）
+    const soloCourtFee = useLegacySolo ? calculateSoloCourtFee(duration) : 0;
     let pointsToDeduct = Math.round(tempBooking.pricing.totalPrice);
 
     if (isVip) {
@@ -448,7 +614,7 @@ router.post('/', [
       players,
       totalPlayers: totalPlayers, // 直接使用前端發送的 totalPlayers
       specialRequests,
-      includeSoloCourt, // 添加單人場租用信息
+      includeSoloCourt: useLegacySolo || courtResolved.courtOccupancies.length > 0,
       extras: bookingExtras,
       bypassRestrictions, // 記錄是否繞過了限制
       noUserBalanceDebited: !!bypassRestrictions, // 繞過限制建單時未扣用戶積分，取消時不可退分
@@ -522,99 +688,62 @@ router.post('/', [
       redeemCodeUsed: !!redeemCodeData
     });
     
-    // 如果包含單人場，創建單人場預約記錄
+    // 場地額外服務佔場／舊版單人場：建立連動預約
     let soloCourtBooking = null;
-    if (includeSoloCourt) {
-      console.log('🔍 創建單人場預約記錄...');
-      
-      // 找到單人場
-      const soloQuery = { type: 'solo', store: courtDoc.store };
-      if (!isAdminBooking) soloQuery.isActive = true;
-      const soloCourt = await Court.findOne(soloQuery);
-      if (!soloCourt) {
-        console.error('❌ 找不到單人場');
-        return res.status(500).json({ message: '找不到單人場' });
+    const linkedExtraBookings = [];
+    try {
+      for (const occ of courtResolved.courtOccupancies) {
+        const linked = await createLinkedExtraCourtBooking({
+          targetCourtDoc: occ._targetCourtDoc,
+          bookingUserId,
+          storeId: courtDoc.store,
+          bookingDate,
+          calculatedEndDate,
+          startTime,
+          endTime,
+          duration,
+          players,
+          totalPlayers,
+          title: occ.title || '額外場地',
+          bypassRestrictions,
+          isVip,
+          isMember,
+          bookingUser,
+        });
+        linkedExtraBookings.push(linked);
+        if (!soloCourtBooking) soloCourtBooking = linked;
       }
 
-      const soloConflict = await Booking.checkTimeConflict(soloCourt._id, date, startTime, endTime);
-      if (soloConflict) {
-        return res.status(400).json({ message: '單人場在該時間段已被預約' });
+      if (useLegacySolo) {
+        const soloQuery = { type: 'solo', store: courtDoc.store };
+        if (!isAdminBooking) soloQuery.isActive = true;
+        const soloCourt = await Court.findOne(soloQuery);
+        if (!soloCourt) {
+          return res.status(500).json({ message: '找不到單人場' });
+        }
+        soloCourtBooking = await createLinkedExtraCourtBooking({
+          targetCourtDoc: soloCourt,
+          bookingUserId,
+          storeId: courtDoc.store,
+          bookingDate,
+          calculatedEndDate,
+          startTime,
+          endTime,
+          duration,
+          players,
+          totalPlayers,
+          title: '單人場租用',
+          bypassRestrictions,
+          isVip,
+          isMember,
+          bookingUser,
+        });
+        linkedExtraBookings.push(soloCourtBooking);
       }
-      
-      // 創建單人場預約數據對象
-      // 確保 ObjectId 類型正確（特別是在 bypass 模式下）
-      const soloUserObjectId = typeof bookingUserId === 'string' ? new mongoose.Types.ObjectId(bookingUserId) : bookingUserId;
-      const soloCourtObjectId = typeof soloCourt._id === 'string' ? new mongoose.Types.ObjectId(soloCourt._id) : soloCourt._id;
-      
-      // 創建單人場預約對象來計算價格
-      const tempSoloBooking = new Booking({
-        user: soloUserObjectId,
-        court: soloCourtObjectId,
-        date: bookingDate,
-        endDate: calculatedEndDate,
-        startTime,
-        endTime,
-        duration,
-        players: players,
-        totalPlayers: totalPlayers,
-        specialRequests: `單人場租用 - 與主場地同時段使用`,
-        includeSoloCourt: false,
-        bypassRestrictions,
-        status: 'confirmed'
-      });
-      
-      // 計算單人場價格
-      tempSoloBooking.calculatePrice(soloCourt, isMember);
-      
-      const soloCourtBookingData = {
-        user: soloUserObjectId,
-        store: courtDoc.store,
-        court: soloCourtObjectId,
-        date: bookingDate,
-        endDate: calculatedEndDate,
-        startTime,
-        endTime,
-        duration,
-        players: players, // 使用相同的玩家信息
-        totalPlayers: totalPlayers, // 直接使用前端發送的 totalPlayers
-        specialRequests: `單人場租用 - 與主場地同時段使用`,
-        includeSoloCourt: false, // 單人場記錄本身不包含單人場
-        bypassRestrictions, // 記錄是否繞過了限制
-        noUserBalanceDebited: !!bypassRestrictions, // 與主預約一致：繞過時未扣款
-        status: 'confirmed',
-        payment: {
-          status: 'paid',
-          method: bypassRestrictions ? 'admin_waived' : 'points',
-          paidAt: new Date(),
-          pointsDeducted: 0, // 單人場費用已包含在主預約中（或主預約為免扣款）
-          originalPrice: tempSoloBooking.pricing.totalPrice,
-          discount: isVip ? Math.round(tempSoloBooking.pricing.totalPrice * 0.2) : 0
-        },
-        pricing: {
-          basePrice: tempSoloBooking.pricing.basePrice,
-          memberDiscount: tempSoloBooking.pricing.memberDiscount,
-          totalPrice: isVip ? Math.round(tempSoloBooking.pricing.totalPrice * 0.8) : tempSoloBooking.pricing.totalPrice, // 應用 VIP 折扣
-          originalPrice: tempSoloBooking.pricing.totalPrice, // 保存原價
-          pointsDeducted: 0, // 費用已包含在主預約中
-          vipDiscount: isVip ? Math.round(tempSoloBooking.pricing.totalPrice - applyBookingVipDiscount(tempSoloBooking.pricing.totalPrice, bookingUser, new Date(), duration)) : 0,
-          soloCourtFee: 0
-        },
-        createdAt: new Date(),
-        updatedAt: new Date()
-      };
-
-      if (bypassRestrictions) {
-        const soloResult = await Booking.collection.insertOne(soloCourtBookingData);
-        soloCourtBooking = await Booking.findById(soloResult.insertedId);
-      } else {
-        soloCourtBooking = new Booking(soloCourtBookingData);
-        await soloCourtBooking.save();
-      }
-      console.log('🔍 單人場預約記錄創建成功:', {
-        soloBookingId: soloCourtBooking._id,
-        soloCourt: soloCourt.name,
-        date: bookingDate,
-        timeSlot: `${startTime}-${endTime}`
+    } catch (linkedErr) {
+      console.error('建立額外場地預約失敗:', linkedErr);
+      return res.status(linkedErr.status || 500).json({
+        message: linkedErr.message || '建立額外場地預約失敗',
       });
     }
     

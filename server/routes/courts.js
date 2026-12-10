@@ -20,6 +20,31 @@ const {
   assertCourtNumberUnique,
   formatCourtDuplicateKeyError,
 } = require('../utils/courtSlug');
+const { normalizeCourtExtraServicesInput } = require('../utils/courtExtraServices');
+
+async function assertExtraServiceTargetsSameStore(storeId, extras, selfCourtId = null) {
+  const courtTargets = (extras || [])
+    .filter((e) => e.kind === 'court' && e.targetCourt)
+    .map((e) => String(e.targetCourt));
+  if (!courtTargets.length) return;
+  const unique = [...new Set(courtTargets)];
+  if (selfCourtId && unique.some((id) => id === String(selfCourtId))) {
+    const err = new Error('額外場地不能選擇本場地本身');
+    err.code = 'INVALID_TARGET_COURT';
+    throw err;
+  }
+  const found = await Court.find({
+    _id: { $in: unique },
+    store: storeId,
+  })
+    .select('_id')
+    .lean();
+  if (found.length !== unique.length) {
+    const err = new Error('額外場地必須為同一店鋪內的場地');
+    err.code = 'INVALID_TARGET_COURT';
+    throw err;
+  }
+}
 
 function handleCourtWriteError(res, error) {
   if (error.code === 'DUPLICATE_NUMBER' || error.code === 'DUPLICATE_SLUG') {
@@ -112,6 +137,7 @@ router.get('/', optionalAuth, async (req, res) => {
     
     const courts = await Court.find(query)
       .populate('store', 'name slug address enableHikAccess isActive')
+      .populate('extraServices.targetCourt', 'name number type isActive')
       .sort({ number: 1 });
     
     const isStoreStaffRequest =
@@ -148,7 +174,9 @@ router.get('/', optionalAuth, async (req, res) => {
 // @access  Public
 router.get('/:id', async (req, res) => {
   try {
-    const court = await Court.findById(req.params.id);
+    const court = await Court.findById(req.params.id)
+      .populate('store', 'name slug address enableHikAccess isActive')
+      .populate('extraServices.targetCourt', 'name number type isActive');
     
     if (!court) {
       return res.status(404).json({ message: '場地不存在' });
@@ -511,11 +539,26 @@ router.put('/:id', [
       }
     }
 
+    if (update.extraServices !== undefined) {
+      const normalized = normalizeCourtExtraServicesInput(update.extraServices);
+      try {
+        await assertExtraServiceTargetsSameStore(storeId, normalized, courtDoc._id);
+      } catch (e) {
+        if (e.code === 'INVALID_TARGET_COURT') {
+          return res.status(400).json({ message: e.message });
+        }
+        throw e;
+      }
+      update.extraServices = normalized;
+    }
+
     const court = await Court.findByIdAndUpdate(
       req.params.id,
       update,
       { new: true, runValidators: true }
-    ).populate('store', 'name slug address enableHikAccess');
+    )
+      .populate('store', 'name slug address enableHikAccess')
+      .populate('extraServices.targetCourt', 'name number type isActive');
 
     res.json({
       message: '場地更新成功',

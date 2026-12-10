@@ -27,6 +27,7 @@ const Booking: React.FC = () => {
     includeSoloCourt,
     soloCourtAvailable,
     selectedExtraServiceIds,
+    courtExtraAvailability,
     loading,
     error,
     fetchStores,
@@ -39,6 +40,7 @@ const Booking: React.FC = () => {
     setIncludeSoloCourt,
     toggleExtraServiceId,
     checkSoloCourtAvailability,
+    refreshCourtExtraAvailability,
     clearError
   } = useBooking();
   
@@ -126,12 +128,34 @@ const Booking: React.FC = () => {
     }
   }, [error, clearError]);
 
-  // 檢查單人場可用性 - 當選擇比賽場且選擇了時間段時
+  // 場地額外服務／舊版單人場可用性
   useEffect(() => {
-    if (selectedCourt?.type === 'competition' && selectedDate && selectedTimeSlot) {
-      checkSoloCourtAvailability(selectedDate, selectedTimeSlot.start, selectedTimeSlot.end);
+    if (!selectedDate || !selectedTimeSlot) return;
+    const hasCourtExtras = (selectedCourt?.extraServices || []).some(
+      (s: { isActive?: boolean }) => s && s.isActive !== false
+    );
+    if (hasCourtExtras) {
+      refreshCourtExtraAvailability(
+        selectedDate,
+        selectedTimeSlot.start,
+        selectedTimeSlot.end
+      );
+      return;
     }
-  }, [selectedCourt, selectedDate, selectedTimeSlot, checkSoloCourtAvailability]);
+    if (selectedCourt?.type === 'competition') {
+      checkSoloCourtAvailability(
+        selectedDate,
+        selectedTimeSlot.start,
+        selectedTimeSlot.end
+      );
+    }
+  }, [
+    selectedCourt,
+    selectedDate,
+    selectedTimeSlot,
+    checkSoloCourtAvailability,
+    refreshCourtExtraAvailability,
+  ]);
 
   const maxAdvanceDays = resolveMaxAdvanceDays(user, maxAdvanceDaysByRole);
 
@@ -408,6 +432,7 @@ const Booking: React.FC = () => {
                     storeExtraServices={selectedStore?.extraServices || []}
                     selectedExtraServiceIds={selectedExtraServiceIds}
                     onToggleExtraService={toggleExtraServiceId}
+                    courtExtraAvailability={courtExtraAvailability}
                     storeName={selectedStore?.name}
                     storeAddress={selectedStore?.address}
                   />
