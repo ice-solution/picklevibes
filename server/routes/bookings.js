@@ -790,6 +790,15 @@ router.post('/', [
       console.error('❌ 夜間值班通知失敗（不影響預約）:', dutyErr);
     }
 
+    try {
+      const {
+        notifyExtraServicesOnBookingCreated,
+      } = require('../services/extraServiceNotifyService');
+      await notifyExtraServicesOnBookingCreated(booking);
+    } catch (extraNotifyErr) {
+      console.error('❌ 額外服務準備通知失敗（不影響預約）:', extraNotifyErr);
+    }
+
     const tuyaCourtIds = [booking.court];
     if (soloCourtBooking?.court) tuyaCourtIds.push(soloCourtBooking.court);
     scheduleTuyaCourtsSync(tuyaCourtIds, 'booking_created');

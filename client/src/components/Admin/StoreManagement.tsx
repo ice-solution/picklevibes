@@ -49,6 +49,10 @@ interface Store {
     notifyPeriodTo?: string;
     holidayNotifyEnabled?: boolean;
   };
+  extraServiceNotify?: {
+    enabled?: boolean;
+    notifyPhones?: string[];
+  };
   tuyaZones?: { _id?: string; name: string }[];
 }
 
@@ -125,6 +129,8 @@ const emptyForm = {
   overnightNotifyPeriodFrom: '20:00',
   overnightNotifyPeriodTo: '08:00',
   overnightHolidayNotifyEnabled: false,
+  extraServiceNotifyEnabled: false,
+  extraServiceNotifyPhones: '',
 };
 
 const StoreManagement: React.FC = () => {
@@ -196,6 +202,8 @@ const StoreManagement: React.FC = () => {
       overnightNotifyPeriodFrom: s.overnightDutyNotify?.notifyPeriodFrom || '20:00',
       overnightNotifyPeriodTo: s.overnightDutyNotify?.notifyPeriodTo || '08:00',
       overnightHolidayNotifyEnabled: Boolean(s.overnightDutyNotify?.holidayNotifyEnabled),
+      extraServiceNotifyEnabled: Boolean(s.extraServiceNotify?.enabled),
+      extraServiceNotifyPhones: (s.extraServiceNotify?.notifyPhones || []).join(', '),
     });
     setShowForm(true);
   };
@@ -205,6 +213,10 @@ const StoreManagement: React.FC = () => {
     try {
       setSaving(true);
       const notifyPhones = form.overnightNotifyPhones
+        .split(/[,，\n]/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const extraServiceNotifyPhones = form.extraServiceNotifyPhones
         .split(/[,，\n]/)
         .map((p) => p.trim())
         .filter(Boolean);
@@ -242,6 +254,10 @@ const StoreManagement: React.FC = () => {
           notifyPeriodTo: form.overnightNotifyPeriodTo || '08:00',
           holidayNotifyEnabled: form.overnightHolidayNotifyEnabled,
         },
+        extraServiceNotify: {
+          enabled: form.extraServiceNotifyEnabled,
+          notifyPhones: extraServiceNotifyPhones,
+        },
       };
       // 勿把 UI-only 欄位送上 API
       delete (payload as any).overnightDutyEnabled;
@@ -249,6 +265,8 @@ const StoreManagement: React.FC = () => {
       delete (payload as any).overnightNotifyPeriodFrom;
       delete (payload as any).overnightNotifyPeriodTo;
       delete (payload as any).overnightHolidayNotifyEnabled;
+      delete (payload as any).extraServiceNotifyEnabled;
+      delete (payload as any).extraServiceNotifyPhones;
       if (editing) {
         await axios.put(`/stores/${editing._id}`, payload);
       } else {
@@ -591,6 +609,38 @@ const StoreManagement: React.FC = () => {
                   </ul>
                 )}
               </div>
+
+              <hr className="border-gray-200" />
+              <p className="text-sm font-medium text-gray-800">額外服務準備 WhatsApp 通知</p>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.extraServiceNotifyEnabled}
+                  onChange={(e) =>
+                    setForm({ ...form, extraServiceNotifyEnabled: e.target.checked })
+                  }
+                />
+                球友勾選額外服務／加租場地時即時通知（方便準備教練、發球機、單人場等）
+              </label>
+              {form.extraServiceNotifyEnabled && (
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">
+                    通知對象（逗號分隔）：電話或 WhatsApp chatId
+                  </label>
+                  <textarea
+                    className="w-full border rounded-md px-3 py-2 text-sm"
+                    rows={2}
+                    placeholder="91234567, 85298765432"
+                    value={form.extraServiceNotifyPhones}
+                    onChange={(e) =>
+                      setForm({ ...form, extraServiceNotifyPhones: e.target.value })
+                    }
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    訊息會列出店鋪、場地、時段、球友同「請準備」清單。
+                  </p>
+                </div>
+              )}
 
               <hr className="border-gray-200" />
               <p className="text-sm font-medium text-gray-800">夜間值班 OpenWA 通知</p>

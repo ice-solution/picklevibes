@@ -416,6 +416,15 @@ async function createBookingViaBot(params) {
     console.error('❌ Bot 夜間值班通知失敗（不影響預約）:', dutyErr);
   }
 
+  try {
+    const {
+      notifyExtraServicesOnBookingCreated,
+    } = require('./extraServiceNotifyService');
+    await notifyExtraServicesOnBookingCreated(booking);
+  } catch (extraNotifyErr) {
+    console.error('❌ Bot 額外服務準備通知失敗（不影響預約）:', extraNotifyErr);
+  }
+
   const tuyaCourtIds = [booking.court._id || booking.court];
   if (soloCourtBooking?.court) tuyaCourtIds.push(soloCourtBooking.court._id || soloCourtBooking.court);
   scheduleTuyaCourtsSync(tuyaCourtIds, 'booking_created');

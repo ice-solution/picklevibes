@@ -145,6 +145,17 @@ const storeSchema = new mongoose.Schema({
       default: [],
     },
   },
+  /**
+   * 額外服務準備通知（WhatsApp）
+   * 球友訂場勾選額外服務／加租場地後，即時通知店鋪準備
+   */
+  extraServiceNotify: {
+    enabled: { type: Boolean, default: false },
+    notifyPhones: {
+      type: [String],
+      default: [],
+    },
+  },
 
   /**
    * Tuya 控制區：設備綁在控制區，場地指派到控制區。
