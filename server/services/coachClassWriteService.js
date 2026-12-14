@@ -85,7 +85,8 @@ async function buildCoachClassPayload(body, { existing = null } = {}) {
     throw err;
   }
 
-  const coachUsers = await User.find({ _id: { $in: coachIds }, role: 'coach' }).select(
+  const { roleQuery } = require('../utils/userRoles');
+  const coachUsers = await User.find({ _id: { $in: coachIds }, ...roleQuery('coach') }).select(
     'name phone email coachHourlyRate coachPaymentInfo isActive'
   );
   if (coachUsers.length !== coachIds.length) {

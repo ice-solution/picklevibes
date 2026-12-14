@@ -71,7 +71,8 @@ async function populateClass(id) {
 // @route   GET /api/coach-classes/calendar
 router.get('/calendar', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
     const { start, end } = req.query;
@@ -95,7 +96,8 @@ router.get('/calendar', auth, async (req, res) => {
 // @route   GET /api/coach-classes/assignments
 router.get('/assignments', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
     const items = await getCoachAssignments(req.user.id);
@@ -131,8 +133,9 @@ router.get('/link-options', [auth, adminAuth], async (req, res) => {
 // @route   GET /api/coach-classes/coaches
 router.get('/coaches', [auth, adminAuth], async (req, res) => {
   try {
-    const coaches = await User.find({ role: 'coach' })
-      .select('name email phone isActive createdAt lastLogin coachHourlyRate coachPaymentInfo')
+    const { roleQuery } = require('../utils/userRoles');
+    const coaches = await User.find(roleQuery('coach'))
+      .select('name email phone isActive createdAt lastLogin coachHourlyRate coachPaymentInfo roles role')
       .sort({ name: 1 })
       .lean();
 
@@ -177,7 +180,8 @@ router.get('/coaches', [auth, adminAuth], async (req, res) => {
 router.patch('/coaches/:userId', [auth, adminAuth], async (req, res) => {
   try {
     const user = await User.findById(req.params.userId);
-    if (!user || user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!user || !hasRole(user, 'coach')) {
       return res.status(404).json({ message: '教練不存在' });
     }
     if (req.body.coachHourlyRate != null) {

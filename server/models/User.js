@@ -43,7 +43,20 @@ const userSchema = new mongoose.Schema({
     enum: ['user', 'admin', 'coach', 'staff', 'athlete'],
     default: 'user'
   },
-  /** 選手 role 到期日；過期後自動改回 user 並保持／恢復 VIP 會籍 */
+  /**
+   * 多角色（可同時 coach + athlete 等）
+   * 舊欄位 role 仍作 primaryRole，由 roles 同步；讀能力請用 hasRole
+   */
+  roles: {
+    type: [
+      {
+        type: String,
+        enum: ['user', 'admin', 'coach', 'staff', 'athlete'],
+      },
+    ],
+    default: undefined,
+  },
+  /** 選手 role 到期日；過期後只移除 athlete，並保持／恢復 VIP 會籍 */
   roleExpiry: {
     type: Date,
     default: null,
@@ -88,6 +101,20 @@ const userSchema = new mongoose.Schema({
   timestamps: true
 });
 
+// 雙寫：roles ↔ primary role
+userSchema.pre('validate', function (next) {
+  try {
+    const { ensureRolesArray, syncPrimaryRole } = require('../utils/userRoles');
+    ensureRolesArray(this);
+    if (Array.isArray(this.roles) && this.roles.length) {
+      this.role = syncPrimaryRole(this.roles);
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // 密碼加密中間件
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();
@@ -104,6 +131,16 @@ userSchema.pre('save', async function(next) {
 // 密碼驗證方法
 userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
+};
+
+userSchema.methods.hasRole = function (role) {
+  const { hasRole } = require('../utils/userRoles');
+  return hasRole(this, role);
+};
+
+userSchema.methods.getRoles = function () {
+  const { getRoles } = require('../utils/userRoles');
+  return getRoles(this);
 };
 
 // 檢查會員狀態是否過期（付費級過期 → 回到 vip 常駐；vip 過期 → basic）

@@ -21,6 +21,7 @@ export const MODULE_CATALOG: { key: string; label: string }[] = [
   { key: 'monthlyPassHolders', label: '月卡持卡人' },
   { key: 'users', label: '用戶管理' },
   { key: 'foodOrders', label: '訂餐系統' },
+  { key: 'applicationForms', label: '申請表' },
   { key: 'accounting', label: '會計' },
   { key: 'coachClasses', label: '教練管理' },
   { key: 'weekend', label: '假期管理' },
@@ -45,6 +46,7 @@ const TAB_MODULE: Record<string, string> = {
   'monthly-pass-holders': 'monthlyPassHolders',
   users: 'users',
   food: 'foodOrders',
+  'application-forms': 'applicationForms',
   accounting: 'accounting',
   coaches: 'coachClasses',
   weekend: 'weekend',
@@ -66,7 +68,6 @@ const PLATFORM_ONLY_TABS = new Set([
   'game-clients',
   'game-leaderboard',
   'edm',
-  'application-forms',
   'bulk-upgrade',
   'maintenance',
 ]);
@@ -148,7 +149,7 @@ export function canAccessAdminV2Tab(
 /** AdminV2：任一 managed store 有該 tab 權限即可見 */
 export function canAccessAdminV2TabForUser(user: User | null | undefined, tabId: string): boolean {
   if (!user) return false;
-  if (user.isPlatformAdmin || user.role === 'admin') return true;
+  if (user.isPlatformAdmin || user.role === 'admin' || user.roles?.includes('admin')) return true;
   if (PLATFORM_ONLY_TABS.has(tabId)) return false;
   const stores = user.managedStores || [];
   return stores.some((s) => {

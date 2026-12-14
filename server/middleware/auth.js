@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { loadTenantAccess } = require('../utils/tenantAccess');
 const { assertNotShareholderWrite } = require('../utils/tenantPermissions');
+const { hasRole, hasAnyRole } = require('../utils/userRoles');
 
 const auth = async (req, res, next) => {
   try {
@@ -72,11 +73,11 @@ const adminAuth = async (req, res, next) => {
 
   req.tenantAccess = await loadTenantAccess(req.user);
 
-  if (req.user.role === 'admin') {
+  if (hasRole(req.user, 'admin')) {
     return next();
   }
 
-  if (req.user.role === 'staff' && (req.tenantAccess.managedStoreIds || []).length > 0) {
+  if (hasRole(req.user, 'staff') && (req.tenantAccess.managedStoreIds || []).length > 0) {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
       const gate = assertNotShareholderWrite(req.tenantAccess, extractStoreIdFromRequest(req));
       if (!gate.ok) {
@@ -93,7 +94,7 @@ const platformAdminAuth = (req, res, next) => {
   if (!req.user) {
     return res.status(401).json({ message: '訪問被拒絕，請先登錄' });
   }
-  if (req.user.role !== 'admin') {
+  if (!hasRole(req.user, 'admin')) {
     return res.status(403).json({ message: '訪問被拒絕，需要平台管理員權限' });
   }
   next();
@@ -103,7 +104,7 @@ const coachOrAdminAuth = (req, res, next) => {
   if (!req.user) {
     return res.status(401).json({ message: '訪問被拒絕，請先登錄' });
   }
-  if (!['admin', 'coach'].includes(req.user.role)) {
+  if (!hasAnyRole(req.user, ['admin', 'coach'])) {
     return res.status(403).json({ message: '訪問被拒絕，需要教練或管理員權限' });
   }
   next();

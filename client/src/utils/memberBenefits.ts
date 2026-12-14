@@ -43,6 +43,7 @@ export const EXTRA_OFF_LABEL_ZH = '租用2小時半價優惠';
 
 type DiscountUser = {
   role?: string | null;
+  roles?: string[] | null;
   membershipLevel?: string | null;
 } | null | undefined;
 
@@ -131,6 +132,10 @@ export function getVipBookingExtraFlatOff(
 }
 
 export function isAthleteRole(user: DiscountUser): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.roles) && user.roles.map((r) => String(r).toLowerCase()).includes('athlete')) {
+    return true;
+  }
   return String(user?.role || '').toLowerCase() === 'athlete';
 }
 
@@ -181,15 +186,25 @@ export function applyAthletePaymentLinkPrice(amount: number, user: DiscountUser)
   return Math.round(n * ATHLETE_PAYMENT_LINK_RATE * 100) / 100;
 }
 
+const BOOKING_ADVANCE_ROLES = new Set(['user', 'coach', 'athlete', 'admin']);
+
 export function resolveMaxAdvanceDays(
   user: DiscountUser,
   maxAdvanceDaysByRole: Record<string, number> = {}
 ): number {
-  const role = String(user?.role || 'user');
-  const roleDays = Number(maxAdvanceDaysByRole[role] ?? maxAdvanceDaysByRole.user ?? 7) || 7;
+  const roles =
+    Array.isArray(user?.roles) && user!.roles!.length
+      ? user!.roles!.map((r) => String(r).toLowerCase())
+      : [String(user?.role || 'user').toLowerCase()];
+  let roleDays = Number(maxAdvanceDaysByRole.user ?? 7) || 7;
+  for (const role of roles) {
+    if (!BOOKING_ADVANCE_ROLES.has(role)) continue;
+    const d = Number(maxAdvanceDaysByRole[role] ?? 0) || 0;
+    if (d > roleDays) roleDays = d;
+  }
   const level = String(user?.membershipLevel || 'basic');
   const membershipDays = Number(MAX_ADVANCE_DAYS_BY_MEMBERSHIP[level] || 0) || 0;
-  return Math.max(roleDays, membershipDays);
+  return Math.min(365, Math.max(1, Math.max(roleDays, membershipDays)));
 }
 
 export function membershipLevelLabelZh(level?: string | null): string {

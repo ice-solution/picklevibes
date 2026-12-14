@@ -62,10 +62,10 @@ function handleCourtWriteError(res, error) {
   return null;
 }
 
-// 為批量 API 創建專門的速率限制
+// 為批量 API 創建專門的速率限制（跨店日曆會逐場打 batch）
 const batchLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1分鐘
-  max: 30, // 批量 API 每分鐘30個請求
+  max: 120,
   message: '批量請求過於頻繁，請稍後再試',
   standardHeaders: true,
   legacyHeaders: false

@@ -24,7 +24,9 @@ async function loadTenantAccess(user) {
     };
   }
 
-  if (user.role === 'admin') {
+  const { hasRole } = require('./userRoles');
+
+  if (hasRole(user, 'admin')) {
     return {
       isPlatformAdmin: true,
       managedStoreIds: null,
@@ -33,7 +35,7 @@ async function loadTenantAccess(user) {
     };
   }
 
-  if (user.role === 'staff') {
+  if (hasRole(user, 'staff')) {
     const memberships = await TenantMembership.find({
       user: user._id,
       isActive: true,

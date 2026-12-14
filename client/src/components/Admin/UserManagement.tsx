@@ -1,4 +1,5 @@
 import { membershipLevelLabelZh } from '../../utils/memberBenefits';
+import { getRoles, hasRole, ROLE_LABEL_ZH, type AppRole } from '../../utils/userRoles';
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -29,7 +30,8 @@ interface User {
   name: string;
   email: string;
   phone: string;
-  role: 'user' | 'admin' | 'coach' | 'athlete';
+  role: 'user' | 'admin' | 'coach' | 'athlete' | 'staff';
+  roles?: Array<'user' | 'admin' | 'coach' | 'athlete' | 'staff'>;
   membershipLevel: 'basic' | 'vip' | 'silver' | 'gold' | 'platinum';
   membershipExpiry?: string;
   roleExpiry?: string;
@@ -136,6 +138,7 @@ const UserManagement: React.FC = () => {
   const [showMembershipModal, setShowMembershipModal] = useState(false);
   const [selectedMembership, setSelectedMembership] = useState<'basic' | 'vip' | 'silver' | 'gold' | 'platinum'>('basic');
   const [athleteRoleDays, setAthleteRoleDays] = useState(30);
+  const [editingRoles, setEditingRoles] = useState<AppRole[]>([]);
   const [vipDuration, setVipDuration] = useState(30); // VIP 期限（天數）
   const [showMonthlyPassModal, setShowMonthlyPassModal] = useState(false);
   const [monthlyPassEntitlements, setMonthlyPassEntitlements] = useState<
@@ -297,6 +300,8 @@ const UserManagement: React.FC = () => {
     
     let value = '';
     if (field === 'role') {
+      const roles = getRoles(user).filter((r) => r !== 'staff') as AppRole[];
+      setEditingRoles(roles.length ? roles : ['user']);
       value = user.role;
       setAthleteRoleDays(30);
     } else if (field === 'membership') {
@@ -309,6 +314,24 @@ const UserManagement: React.FC = () => {
     setShowEditModal(true);
   };
 
+  const toggleEditingRole = (role: AppRole) => {
+    setEditingRoles((prev) => {
+      if (role === 'admin') {
+        return prev.includes('admin') ? ['user'] : ['admin'];
+      }
+      if (role === 'user') {
+        return ['user'];
+      }
+      // coach / athlete：可並存；勾選時拿掉 user／admin
+      const withoutBase = prev.filter((r) => r !== 'user' && r !== 'admin');
+      if (withoutBase.includes(role)) {
+        const next = withoutBase.filter((r) => r !== role);
+        return next.length ? next : ['user'];
+      }
+      return [...withoutBase, role];
+    });
+  };
+
   const handleSaveEdit = async () => {
     if (!selectedUser || !editingField) return;
 
@@ -317,13 +340,17 @@ const UserManagement: React.FC = () => {
       let data = {};
 
       switch (editingField) {
-        case 'role':
+        case 'role': {
           endpoint = `/users/${selectedUser._id}/role`;
+          const roles = editingRoles.length ? editingRoles : ['user'];
+          // 已是選手：不重設到期日（唔傳 athleteDays）；新勾選手先帶天數
+          const addingAthlete = roles.includes('athlete') && !hasRole(selectedUser, 'athlete');
           data =
-            newValue === 'athlete'
-              ? { role: newValue, athleteDays: athleteRoleDays }
-              : { role: newValue };
+            addingAthlete
+              ? { roles, athleteDays: athleteRoleDays }
+              : { roles };
           break;
+        }
         case 'membership':
           endpoint = `/users/${selectedUser._id}/membership`;
           data = { membershipLevel: newValue };
@@ -1224,9 +1251,18 @@ const UserManagement: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex flex-col gap-1">
-                      <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
-                        {user.role === 'admin' ? '管理員' : user.role === 'coach' ? '教練' : user.role === 'athlete' ? '選手' : '用戶'}
-                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {getRoles(user)
+                          .filter((r) => r !== 'staff')
+                          .map((r) => (
+                            <span
+                              key={r}
+                              className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(r)}`}
+                            >
+                              {ROLE_LABEL_ZH[r] || r}
+                            </span>
+                          ))}
+                      </div>
                       {user.isShareholder && (
                         <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
                           股東
@@ -1244,7 +1280,7 @@ const UserManagement: React.FC = () => {
                       <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getMembershipColor(user.membershipLevel)}`}>
                         {membershipLevelLabelZh(user.membershipLevel)}
                       </span>
-                      {user.role === 'athlete' && user.roleExpiry && (
+                      {hasRole(user, 'athlete') && user.roleExpiry && (
                         <div className="text-xs text-emerald-600 mt-0.5">
                           選手至 {formatMembershipExpiry(user.roleExpiry)}
                         </div>
@@ -1400,19 +1436,39 @@ const UserManagement: React.FC = () => {
                 </label>
                 
                 {editingField === 'role' && (
-                  <select
-                    value={newValue}
-                    onChange={(e) => setNewValue(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  >
-                    <option value="user">用戶</option>
-                    <option value="coach">教練</option>
-                    <option value="athlete">選手</option>
-                    <option value="admin">管理員</option>
-                  </select>
+                  <div className="space-y-2">
+                    <p className="text-xs text-gray-500">可同時勾選教練與選手；管理員與其他角色互斥。</p>
+                    {(
+                      [
+                        { id: 'user' as AppRole, hint: '一般用戶（無其他角色時）' },
+                        { id: 'coach' as AppRole, hint: '教練後台／課堂' },
+                        { id: 'athlete' as AppRole, hint: '選手折扣；可與教練並存' },
+                        { id: 'admin' as AppRole, hint: '平台管理員（互斥）' },
+                      ] as const
+                    ).map((opt) => (
+                      <label
+                        key={opt.id}
+                        className="flex items-start gap-2 rounded-lg border border-gray-200 px-3 py-2 cursor-pointer hover:bg-gray-50"
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={editingRoles.includes(opt.id)}
+                          onChange={() => toggleEditingRole(opt.id)}
+                        />
+                        <span>
+                          <span className="text-sm font-medium text-gray-900">{ROLE_LABEL_ZH[opt.id]}</span>
+                          <span className="block text-xs text-gray-500">{opt.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 )}
 
-                {editingField === 'role' && newValue === 'athlete' && (
+                {editingField === 'role' &&
+                  editingRoles.includes('athlete') &&
+                  selectedUser &&
+                  !hasRole(selectedUser, 'athlete') && (
                   <div className="mt-3">
                     <label className="block text-sm font-medium text-gray-700 mb-1">選手期限（日）</label>
                     <input
@@ -1423,8 +1479,17 @@ const UserManagement: React.FC = () => {
                       onChange={(e) => setAthleteRoleDays(parseInt(e.target.value, 10) || 30)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                     />
-                    <p className="text-xs text-gray-500 mt-1">到期後自動改回一般用戶並保持 VIP 會籍</p>
+                    <p className="text-xs text-gray-500 mt-1">到期後只移除選手身分（保留教練等），並保持 VIP 會籍</p>
                   </div>
+                )}
+                {editingField === 'role' &&
+                  editingRoles.includes('athlete') &&
+                  selectedUser &&
+                  hasRole(selectedUser, 'athlete') &&
+                  selectedUser.roleExpiry && (
+                  <p className="mt-2 text-xs text-emerald-700">
+                    目前選手至 {formatMembershipExpiry(selectedUser.roleExpiry)}（儲存唔會重設期限）
+                  </p>
                 )}
 
                 {editingField === 'membership' && (

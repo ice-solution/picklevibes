@@ -7,19 +7,29 @@ interface DateSelectorProps {
   onSelect: (date: string) => void;
   selectedDate: string;
   maxAdvanceDays?: number;
+  /** 嵌入其他步驟時隱藏大標題 */
+  compact?: boolean;
 }
 
-const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, maxAdvanceDays = 7 }) => {
+const DateSelector: React.FC<DateSelectorProps> = ({
+  onSelect,
+  selectedDate,
+  maxAdvanceDays = 7,
+  compact = false,
+}) => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const { t, i18n } = useTranslation();
+
+  // 防止異常大數（例如誤設／未載入）；實際以 Config 為準，上限 365
+  const cappedDays = Math.min(365, Math.max(1, Number(maxAdvanceDays) || 7));
   
   const today = new Date();
   // 設置為今天的開始時間，避免時區問題
   today.setHours(0, 0, 0, 0);
   
   const maxDate = new Date();
-  maxDate.setDate(today.getDate() + maxAdvanceDays); // 最多可預約指定天數後
-  maxDate.setHours(23, 59, 59, 999); // 設置為當天結束時間
+  maxDate.setDate(today.getDate() + cappedDays);
+  maxDate.setHours(23, 59, 59, 999);
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -105,8 +115,12 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
 
   return (
     <div>
-      <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('bookingPage.dateSelector.title')}</h2>
-      <p className="text-gray-600 mb-8">{t('bookingPage.dateSelector.subtitle')}</p>
+      {!compact && (
+        <>
+          <h2 className="text-2xl font-bold text-gray-900 mb-6">{t('bookingPage.dateSelector.title')}</h2>
+          <p className="text-gray-600 mb-8">{t('bookingPage.dateSelector.subtitle')}</p>
+        </>
+      )}
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         {/* 月份導航 */}
@@ -134,7 +148,7 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
         {/* 星期標題 */}
         <div className="grid grid-cols-7 border-b border-gray-200">
           {(t('bookingPage.dateSelector.weekdays', { returnObjects: true }) as string[]).map((day) => (
-            <div key={day} className="p-3 text-center text-sm font-medium text-gray-500 bg-gray-50">
+            <div key={day} className="p-2.5 sm:p-3 text-center text-sm sm:text-sm font-medium text-gray-500 bg-gray-50">
               {day}
             </div>
           ))}
@@ -150,7 +164,7 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
               transition={{ duration: 0.2, delay: index * 0.01 }}
               onClick={() => !day.isDisabled && onSelect(formatDate(day.date))}
               disabled={day.isDisabled}
-              className={`p-3 text-center text-sm transition-colors duration-200 ${
+              className={`min-h-[44px] p-2.5 sm:p-3 text-center text-base sm:text-sm transition-colors duration-200 ${
                 day.isDisabled
                   ? 'text-gray-300 cursor-not-allowed'
                   : day.isCurrentMonth
@@ -158,7 +172,7 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
                     ? 'bg-primary-600 text-white font-semibold'
                     : isToday(day.date)
                     ? 'bg-primary-100 text-primary-600 font-semibold hover:bg-primary-200'
-                    : 'text-gray-700 hover:bg-gray-100'
+                    : 'text-gray-800 hover:bg-gray-100'
                   : 'text-gray-300'
               }`}
             >
@@ -173,11 +187,11 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mt-6 p-4 bg-primary-50 rounded-lg"
+          className={`${compact ? 'mt-3 p-3' : 'mt-6 p-4'} bg-primary-50 rounded-lg`}
         >
           <div className="flex items-center gap-2">
-            <CalendarDaysIcon className="w-5 h-5 text-primary-600" />
-            <span className="text-primary-800 font-medium">
+            <CalendarDaysIcon className="w-5 h-5 text-primary-600 shrink-0" />
+            <span className="text-primary-800 font-medium text-sm sm:text-base">
               {t('bookingPage.dateSelector.selected', { date: new Date(selectedDate).toLocaleDateString(i18n.language?.startsWith('en') ? 'en-US' : 'zh-TW', {
                 year: 'numeric',
                 month: 'long',
@@ -190,10 +204,14 @@ const DateSelector: React.FC<DateSelectorProps> = ({ onSelect, selectedDate, max
       )}
 
       {/* 說明文字 */}
-      <div className="mt-6 text-sm text-gray-500">
-        <p>• {t('bookingPage.dateSelector.maxAdvance', { n: maxAdvanceDays })}</p>
-        <p>• {t('bookingPage.dateSelector.disabledDates')}</p>
-        <p>• {t('bookingPage.dateSelector.todayHint')}</p>
+      <div className={`${compact ? 'mt-3' : 'mt-6'} text-sm text-gray-500`}>
+        <p>• {t('bookingPage.dateSelector.maxAdvance', { n: cappedDays })}</p>
+        {!compact && (
+          <>
+            <p>• {t('bookingPage.dateSelector.disabledDates')}</p>
+            <p>• {t('bookingPage.dateSelector.todayHint')}</p>
+          </>
+        )}
       </div>
     </div>
   );

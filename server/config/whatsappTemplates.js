@@ -19,4 +19,9 @@ module.exports = {
   overnightNewBooking: tpl('overnight_new_booking', 'WHATSAPP_TEMPLATE_OVERNIGHT_NEW'),
   overnightAcSummary: tpl('overnight_ac_summary', 'WHATSAPP_TEMPLATE_OVERNIGHT_SUMMARY'),
   applicationNotify: tpl('application_notify', 'WHATSAPP_TEMPLATE_APPLICATION_NOTIFY'),
+  /** 額外服務準備通知（店鋪職員）— Meta: extra_service_prepare_notify / zh_HK */
+  extraServicePrepare: tpl(
+    'extra_service_prepare_notify',
+    'WHATSAPP_TEMPLATE_EXTRA_SERVICE_PREPARE'
+  ),
 };

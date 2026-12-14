@@ -128,10 +128,22 @@ async function notifyExtraServicesOnBookingCreated(bookingInput) {
       typeof booking.user === 'object' ? booking.user.phone : '';
     const players0 = Array.isArray(booking.players) ? booking.players[0] : null;
 
-    const text = formatExtraServiceNotifyText({
+    const customer = [userName || players0?.name || '', userPhone || players0?.phone || '']
+      .filter(Boolean)
+      .join(' / ') || '—';
+    const dateLabel = formatDateLabel(booking.date);
+    const timeRange = `${booking.startTime || ''}–${booking.endTime || ''}`;
+    // Meta template 參數唔准換行
+    const prepareList = extraLines
+      .map((l) => String(l).replace(/^•\s*/, '').trim())
+      .filter(Boolean)
+      .join('；') || '—';
+    const bookingTail = `…${String(booking._id).slice(-6)}`;
+
+    const openWaText = formatExtraServiceNotifyText({
       storeName: store.name,
       courtName,
-      dateLabel: formatDateLabel(booking.date),
+      dateLabel,
       startTime: booking.startTime,
       endTime: booking.endTime,
       userName: userName || players0?.name || '',
@@ -140,7 +152,19 @@ async function notifyExtraServicesOnBookingCreated(bookingInput) {
       bookingId: booking._id,
     });
 
-    const results = await whatsappMessaging.sendTextToMany(phones, text);
+    const results = await whatsappMessaging.sendExtraServicePrepareToMany(
+      phones,
+      {
+        storeName: store.name,
+        courtName,
+        dateLabel,
+        timeRange,
+        customer,
+        prepareList,
+        bookingId: bookingTail,
+      },
+      openWaText
+    );
     console.log('✅ 額外服務準備通知已發送:', {
       bookingId: String(booking._id),
       phones: phones.length,

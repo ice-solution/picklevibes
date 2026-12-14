@@ -29,6 +29,9 @@ import OrderManagement from '../components/Admin/OrderManagement';
 import PosManagement from '../components/Admin/PosManagement';
 import PaymentLinkManagement from '../components/Admin/PaymentLinkManagement';
 import FoodOrderManagement from '../components/Admin/FoodOrderManagement';
+import ApplicationFormManagement from '../components/Admin/ApplicationFormManagement';
+import UserManagement from '../components/Admin/UserManagement';
+import MonthlyPassHolders from '../components/Admin/MonthlyPassHolders';
 import AnalyticsDashboard from '../components/Admin/AnalyticsDashboard';
 import ReportManagement from '../components/Admin/ReportManagement';
 
@@ -37,6 +40,7 @@ import {
   XMarkIcon,
   CalendarDaysIcon,
   UserGroupIcon,
+  UsersIcon,
   TicketIcon,
   CreditCardIcon,
   CalendarIcon,
@@ -50,6 +54,7 @@ import {
   BanknotesIcon,
   LinkIcon,
   CakeIcon,
+  DocumentTextIcon,
 } from '@heroicons/react/24/outline';
 
 type Tab = {
@@ -101,6 +106,19 @@ function StoreAdminShell() {
         name: '訂餐系統',
         icon: CakeIcon,
         element: <FoodOrderManagement />,
+      },
+      {
+        id: 'application-forms',
+        name: '申請表',
+        icon: DocumentTextIcon,
+        element: <ApplicationFormManagement />,
+      },
+      { id: 'users', name: '用戶管理', icon: UsersIcon, element: <UserManagement /> },
+      {
+        id: 'monthly-pass-holders',
+        name: '月卡持卡人',
+        icon: TicketIcon,
+        element: <MonthlyPassHolders />,
       },
       { id: 'analytics', name: '數據分析', icon: DocumentChartBarIcon, element: <AnalyticsDashboard /> },
       { id: 'reports', name: '報告', icon: DocumentChartBarIcon, element: <ReportManagement /> },

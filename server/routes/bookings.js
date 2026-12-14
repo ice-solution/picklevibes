@@ -190,7 +190,8 @@ function normalizeDateTime(date, time) {
 
 /** 平台管理員或店鋪員工後台建單（hold 場）：未上線店／停用場地仍可預約 */
 function isBackendOperator(user) {
-  return user?.role === 'admin' || user?.role === 'staff';
+  const { hasRole } = require('../utils/userRoles');
+  return hasRole(user, 'admin') || hasRole(user, 'staff');
 }
 
 function bookingStoreId(booking) {
@@ -212,9 +213,10 @@ function bookingUserId(booking) {
 }
 
 async function getStoreOperatorAccess(user, booking) {
+  const { hasRole } = require('../utils/userRoles');
   if (!user) return { ok: false, role: null };
-  if (user.role === 'admin') return { ok: true, role: 'platform' };
-  if (user.role !== 'staff') return { ok: false, role: null };
+  if (hasRole(user, 'admin')) return { ok: true, role: 'platform' };
+  if (!hasRole(user, 'staff')) return { ok: false, role: null };
   const tenantAccess = await loadTenantAccess(user);
   const storeId = bookingStoreId(booking);
   if (!canAccessStore(tenantAccess, storeId)) return { ok: false, role: null };

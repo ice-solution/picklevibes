@@ -114,7 +114,8 @@ function getVipBookingExtraFlatOff(
 }
 
 function isAthleteRole(user) {
-  return String(user?.role || '').toLowerCase() === 'athlete';
+  const { hasRole } = require('./userRoles');
+  return hasRole(user, 'athlete');
 }
 
 function resolveBookingDiscountLevel(user) {
@@ -181,13 +182,21 @@ function applyAthletePaymentLinkPrice(amount, user) {
   return Math.round(n * ATHLETE_PAYMENT_LINK_RATE * 100) / 100;
 }
 
-/** role 天數與會籍天數取較大者 */
+const BOOKING_ADVANCE_ROLES = new Set(['user', 'coach', 'athlete', 'admin']);
+
+/** 各 role（含多角色）天數與會籍天數取較大者 */
 function resolveMaxAdvanceDays(user, maxAdvanceDaysByRole = {}) {
-  const role = String(user?.role || 'user');
-  const roleDays = Number(maxAdvanceDaysByRole[role] ?? maxAdvanceDaysByRole.user ?? 7) || 7;
+  const { getRoles } = require('./userRoles');
+  const roles = getRoles(user);
+  let roleDays = Number(maxAdvanceDaysByRole.user ?? 7) || 7;
+  for (const role of roles) {
+    if (!BOOKING_ADVANCE_ROLES.has(role)) continue;
+    const d = Number(maxAdvanceDaysByRole[role] ?? 0) || 0;
+    if (d > roleDays) roleDays = d;
+  }
   const level = String(user?.membershipLevel || 'basic');
   const membershipDays = Number(MAX_ADVANCE_DAYS_BY_MEMBERSHIP[level] || 0) || 0;
-  return Math.max(roleDays, membershipDays);
+  return Math.min(365, Math.max(1, Math.max(roleDays, membershipDays)));
 }
 
 module.exports = {

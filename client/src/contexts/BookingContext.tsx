@@ -117,7 +117,8 @@ interface BookingContextType {
   
   // Actions
   fetchStores: () => Promise<void>;
-  fetchCourts: (storeId?: string) => Promise<void>;
+  /** 傳 null ＝所有店鋪；省略則用已選店 */
+  fetchCourts: (storeId?: string | null) => Promise<void>;
   fetchBookings: () => Promise<void>;
   setSelectedStore: (store: StoreSummary | null) => void;
   checkAvailability: (courtId: string, date: string, startTime: string, endTime: string) => Promise<any>;
@@ -206,11 +207,11 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     setSelectedTimeSlot(null);
   }, []);
 
-  const fetchCourts = useCallback(async (storeId?: string) => {
+  const fetchCourts = useCallback(async (storeId?: string | null) => {
     if (fetchingCourts.current) {
       return;
     }
-    const sid = storeId ?? selectedStore?._id;
+    const sid = storeId === undefined ? selectedStore?._id : storeId;
     const url = sid ? `/courts?store=${sid}` : '/courts';
 
     try {

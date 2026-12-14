@@ -84,20 +84,23 @@ async function checkExpiredMemberships() {
   }
 }
 
-/** 選手 role 到期 → 改回 user，並恢復／保持 VIP 會籍 */
+/** 選手到期 → 只移除 athlete（保留 coach 等），並恢復／保持 VIP 會籍 */
 async function checkExpiredAthleteRoles() {
   try {
+    const { getRoles, applyRolesToUser, roleQuery } = require('./userRoles');
     console.log('🏸 開始檢查過期選手 role...');
     const now = new Date();
     const expiredAthletes = await User.find({
-      role: 'athlete',
+      ...roleQuery('athlete'),
       roleExpiry: { $ne: null, $lte: now },
     });
 
     let revertedCount = 0;
     for (const user of expiredAthletes) {
-      user.role = 'user';
-      user.roleExpiry = null;
+      const nextRoles = getRoles(user).filter((r) => r !== 'athlete');
+      applyRolesToUser(user, nextRoles.length ? nextRoles : ['user'], {
+        clearAthleteExpiry: true,
+      });
       user.membershipLevel = 'vip';
       if (!user.membershipExpiry || user.membershipExpiry <= now) {
         user.membershipExpiry = new Date(now.getTime() + VIP_PERIOD_MS);
@@ -105,11 +108,11 @@ async function checkExpiredAthleteRoles() {
       await user.save();
       revertedCount += 1;
       console.log(
-        `🏸 選手到期: ${user.name} (${user.email}) → 角色 user，VIP 至 ${user.membershipExpiry.toLocaleDateString('zh-TW')}`
+        `🏸 選手到期: ${user.name} (${user.email}) → roles=[${getRoles(user).join(',')}]，VIP 至 ${user.membershipExpiry.toLocaleDateString('zh-TW')}`
       );
     }
 
-    console.log(`✅ 選手 role 檢查完成，共 ${revertedCount} 位已改回 VIP 會員`);
+    console.log(`✅ 選手 role 檢查完成，共 ${revertedCount} 位已移除選手身分`);
     return { revertedAthleteCount: revertedCount };
   } catch (error) {
     console.error('❌ 檢查過期選手失敗:', error);

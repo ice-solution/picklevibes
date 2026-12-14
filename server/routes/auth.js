@@ -99,6 +99,7 @@ router.post('/register', authLimiter, [
       { expiresIn: '7d' }
     );
 
+    const { getRoles } = require('../utils/userRoles');
     res.status(201).json({
       message: '註冊成功',
       token,
@@ -108,6 +109,7 @@ router.post('/register', authLimiter, [
         email: user.email,
         phone: user.phone,
         role: user.role,
+        roles: getRoles(user),
         membershipLevel: user.membershipLevel,
         membershipExpiry: user.membershipExpiry,
         preferences: user.preferences
@@ -176,6 +178,7 @@ router.post('/login', authLimiter, [
       { expiresIn: '7d' }
     );
 
+    const { getRoles } = require('../utils/userRoles');
     res.json({
       message: '登入成功',
       token,
@@ -185,6 +188,7 @@ router.post('/login', authLimiter, [
         email: user.email,
         phone: user.phone,
         role: user.role,
+        roles: getRoles(user),
         membershipLevel: user.membershipLevel,
         membershipExpiry: user.membershipExpiry,
         preferences: user.preferences,
@@ -253,6 +257,7 @@ router.get('/me', auth, async (req, res) => {
     const user = req.user;
     const tenantAccess = await loadTenantAccess(user);
 
+    const { getRoles } = require('../utils/userRoles');
     res.json({
       user: {
         id: user._id,
@@ -260,6 +265,7 @@ router.get('/me', auth, async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        roles: getRoles(user),
         membershipLevel: user.membershipLevel,
         membershipExpiry: user.membershipExpiry,
         preferences: user.preferences,

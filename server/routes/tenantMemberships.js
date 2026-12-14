@@ -61,6 +61,7 @@ async function assignUserToStores(user, storeId, role = 'staff', storeIds, modul
 }
 
 async function assignUserToStore(user, storeId, role = 'staff', modules) {
+  const { hasRole, getRoles, applyRolesToUser } = require('../utils/userRoles');
   const store = await Store.findById(storeId);
   if (!store) {
     const err = new Error('店鋪不存在');
@@ -68,12 +69,12 @@ async function assignUserToStore(user, storeId, role = 'staff', modules) {
     throw err;
   }
 
-  if (user.role === 'admin') {
+  if (hasRole(user, 'admin')) {
     const err = new Error('平台超級管理員已可使用全部後台，無需指派店鋪。若應改為店長／店員，請先到用戶管理把角色改為一般用戶');
     err.status = 400;
     throw err;
   }
-  if (user.role === 'coach') {
+  if (hasRole(user, 'coach')) {
     const err = new Error('教練帳號無法指派為店鋪員工，請建立專用店鋪帳號');
     err.status = 400;
     throw err;
@@ -108,17 +109,27 @@ async function assignUserToStore(user, storeId, role = 'staff', modules) {
     membership = await TenantMembership.create(payload);
   }
 
-  if (user.role !== 'staff') {
-    user.role = 'staff';
+  if (!hasRole(user, 'staff')) {
+    const next = getRoles(user).filter((r) => r !== 'user');
+    if (!next.includes('staff')) next.push('staff');
+    applyRolesToUser(user, next.length ? next : ['staff']);
     await user.save();
   }
 
   await membership.populate([
-    { path: 'user', select: 'name email phone role' },
+    { path: 'user', select: 'name email phone role roles' },
     { path: 'store', select: 'name slug' },
   ]);
 
   return membership;
+}
+
+function stripStaffRole(user) {
+  const { hasRole, getRoles, applyRolesToUser } = require('../utils/userRoles');
+  if (!user || !hasRole(user, 'staff')) return false;
+  const next = getRoles(user).filter((r) => r !== 'staff');
+  applyRolesToUser(user, next.length ? next : ['user']);
+  return true;
 }
 
 /** GET /api/tenant-memberships/lookup-user?email= — 指派前查詢球友帳號（僅 role=user） */
@@ -134,13 +145,14 @@ router.get('/lookup-user', [auth, platformAdminAuth], async (req, res) => {
       return res.json({ found: false, user: null });
     }
 
-    if (user.role === 'admin') {
+    const { hasRole, getRoles } = require('../utils/userRoles');
+    if (hasRole(user, 'admin')) {
       return res.status(400).json({
         message:
           '此帳號是平台超級管理員，已可使用全部後台，無需指派為店鋪員工。若此人應改為店長／店員／股東，請先到「用戶管理」把角色改為一般用戶，再回來指派。',
       });
     }
-    if (user.role === 'coach') {
+    if (hasRole(user, 'coach')) {
       return res.status(400).json({
         message: '教練帳號無法指派為店鋪員工，請使用「建立店鋪帳號」',
       });
@@ -148,8 +160,8 @@ router.get('/lookup-user', [auth, platformAdminAuth], async (req, res) => {
 
     res.json({
       found: true,
-      user,
-      alreadyStaff: user.role === 'staff',
+      user: { ...user.toObject(), roles: getRoles(user) },
+      alreadyStaff: hasRole(user, 'staff'),
     });
   } catch (error) {
     console.error('lookup tenant user 錯誤:', error);
@@ -350,8 +362,7 @@ router.patch('/:id', [auth, platformAdminAuth], async (req, res) => {
         user: user._id,
         isActive: true,
       });
-      if (remaining === 0 && user.role === 'staff') {
-        user.role = 'user';
+      if (remaining === 0 && stripStaffRole(user)) {
         await user.save();
       }
 
@@ -414,8 +425,7 @@ router.delete('/:id', [auth, platformAdminAuth], async (req, res) => {
     });
     if (remaining === 0) {
       const user = await User.findById(membership.user);
-      if (user && user.role === 'staff') {
-        user.role = 'user';
+      if (stripStaffRole(user)) {
         await user.save();
       }
     }

@@ -199,6 +199,49 @@ async function sendApplicationNotify(to, { submissionId, body }, openWaText) {
   });
 }
 
+/**
+ * 額外服務準備通知（店鋪職員）
+ * Template body: {{1}}店 {{2}}場 {{3}}日期 {{4}}時段 {{5}}球友 {{6}}請準備 {{7}}預約尾號
+ */
+async function sendExtraServicePrepare(
+  to,
+  { storeName, courtName, dateLabel, timeRange, customer, prepareList, bookingId },
+  openWaText
+) {
+  return guardedSend(to, {
+    cloudSend: () =>
+      sendViaCloudTemplate(to, templates.extraServicePrepare, [
+        storeName || 'PickleVibes',
+        courtName || '場地',
+        dateLabel || '',
+        timeRange || '',
+        customer || '—',
+        prepareList || '—',
+        bookingId || '—',
+      ]),
+    openWaText,
+  });
+}
+
+async function sendExtraServicePrepareToMany(phones, params, openWaText) {
+  const provider = resolveProvider();
+  if (!provider) return { skipped: true, reason: 'not_configured' };
+  const results = [];
+  for (const phone of phones || []) {
+    try {
+      const r = await sendExtraServicePrepare(phone, params, openWaText);
+      results.push({ phone, ...r });
+    } catch (error) {
+      results.push({
+        phone,
+        success: false,
+        error: error.response?.data?.error?.message || error.message,
+      });
+    }
+  }
+  return results;
+}
+
 /** 純文字：Cloud（24h 視窗）或 OpenWA */
 async function sendTextMessage(to, text) {
   return guardedSend(to, {
@@ -243,6 +286,8 @@ module.exports = {
   sendOvernightNewBooking,
   sendOvernightAcSummary,
   sendApplicationNotify,
+  sendExtraServicePrepare,
+  sendExtraServicePrepareToMany,
   sendTextMessage,
   sendTextToMany,
 };

@@ -7,11 +7,20 @@ const ApplicationSubmission = require('../models/ApplicationSubmission');
 const Store = require('../models/Store');
 const { auth, adminAuth } = require('../middleware/auth');
 const {
+  applyStoreScope,
+  checkDocumentStoreAccess,
+  resolveStoreForCreate,
+} = require('../utils/tenantAccess');
+const {
   applicationFormUpload,
   processApplicationFormImage,
 } = require('../middleware/upload');
 
 const router = express.Router();
+
+function assertFormAccess(req, form) {
+  return checkDocumentStoreAccess(req.tenantAccess, form?.store);
+}
 
 /** 與前端固定路由衝突的 slug 保留字 */
 const RESERVED_SLUGS = new Set([
@@ -290,7 +299,8 @@ router.get('/', async (req, res) => {
       }
       filter.store = req.query.store;
     }
-    const forms = await ApplicationForm.find(filter)
+    const scoped = applyStoreScope(filter, req.tenantAccess, 'store');
+    const forms = await ApplicationForm.find(scoped)
       .populate('store', 'name slug')
       .sort({ createdAt: -1 })
       .lean();
@@ -318,7 +328,11 @@ router.post(
       if (!mongoose.isValidObjectId(storeId)) {
         return res.status(400).json({ message: '無效店鋪 ID' });
       }
-      const store = await Store.findById(storeId);
+      const createScope = resolveStoreForCreate(req.tenantAccess, storeId);
+      if (!createScope.ok) {
+        return res.status(createScope.status).json({ message: createScope.message });
+      }
+      const store = await Store.findById(createScope.storeId || storeId);
       if (!store) return res.status(404).json({ message: '店鋪不存在' });
 
       let slug = slugify(req.body.slug || req.body.title);
@@ -361,6 +375,8 @@ router.get('/:id', async (req, res) => {
     }
     const form = await ApplicationForm.findById(req.params.id).populate('store', 'name slug');
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
     res.json({ form });
   } catch (error) {
     console.error('get form:', error);
@@ -375,6 +391,8 @@ router.put('/:id', async (req, res) => {
     }
     const form = await ApplicationForm.findById(req.params.id);
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
 
     if (req.body.title != null) form.title = String(req.body.title).trim();
     if (req.body.description != null) form.description = String(req.body.description);
@@ -401,7 +419,11 @@ router.put('/:id', async (req, res) => {
       }
     }
     if (req.body.store && mongoose.isValidObjectId(req.body.store)) {
-      const store = await Store.findById(req.body.store);
+      const storeScope = resolveStoreForCreate(req.tenantAccess, req.body.store);
+      if (!storeScope.ok) {
+        return res.status(storeScope.status).json({ message: storeScope.message });
+      }
+      const store = await Store.findById(storeScope.storeId || req.body.store);
       if (!store) return res.status(404).json({ message: '店鋪不存在' });
       form.store = store._id;
     }
@@ -424,6 +446,8 @@ router.patch('/:id/toggle', async (req, res) => {
     }
     const form = await ApplicationForm.findById(req.params.id);
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
     form.isActive = req.body.isActive != null ? !!req.body.isActive : !form.isActive;
     await form.save();
     res.json({ form });
@@ -438,8 +462,10 @@ router.get('/:id/submissions', async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ message: '無效 ID' });
     }
-    const form = await ApplicationForm.findById(req.params.id).select('_id').lean();
+    const form = await ApplicationForm.findById(req.params.id).select('_id store').lean();
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 50));
@@ -472,6 +498,8 @@ router.get('/:id/submissions/export', async (req, res) => {
     }
     const form = await ApplicationForm.findById(req.params.id).lean();
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
 
     const fields = (form.fields || [])
       .slice()
@@ -538,6 +566,11 @@ router.post(
       if (!mongoose.isValidObjectId(req.params.id)) {
         return res.status(400).json({ message: '無效 ID' });
       }
+
+      const formForAccess = await ApplicationForm.findById(req.params.id).select('_id store').lean();
+      if (!formForAccess) return res.status(404).json({ message: '申請表不存在' });
+      const access = assertFormAccess(req, formForAccess);
+      if (!access.ok) return res.status(access.status).json({ message: access.message });
 
       const {
         createNotifyJob,
@@ -619,6 +652,8 @@ router.delete('/:id', async (req, res) => {
     }
     const form = await ApplicationForm.findById(req.params.id);
     if (!form) return res.status(404).json({ message: '申請表不存在' });
+    const access = assertFormAccess(req, form);
+    if (!access.ok) return res.status(access.status).json({ message: access.message });
     await ApplicationSubmission.deleteMany({ form: form._id });
     await ApplicationForm.deleteOne({ _id: form._id });
     res.json({ ok: true });

@@ -17,6 +17,8 @@ export interface User {
   email: string;
   phone: string;
   role: string;
+  /** 多角色；缺省時由 role 推導 */
+  roles?: string[];
   membershipLevel: string;
   membershipExpiry?: string | null;
   isPlatformAdmin?: boolean;

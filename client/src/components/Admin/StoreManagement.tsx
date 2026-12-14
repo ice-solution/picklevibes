@@ -316,6 +316,7 @@ const StoreManagement: React.FC = () => {
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">狀態</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">包場時薪</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">門禁</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">額外服務通知</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">夜間通知</th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">智能設備</th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">操作</th>
@@ -349,6 +350,11 @@ const StoreManagement: React.FC = () => {
                     : '—'}
                 </td>
                 <td className="px-4 py-3 text-sm">{s.enableHikAccess ? 'HIK' : '僅確認信'}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {s.extraServiceNotify?.enabled
+                    ? `${(s.extraServiceNotify.notifyPhones || []).length} 個號碼`
+                    : '—'}
+                </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
                   {s.overnightDutyNotify?.enabled
                     ? `${s.overnightDutyNotify.notifyPeriodFrom || '20:00'}–${s.overnightDutyNotify.notifyPeriodTo || '08:00'}${s.overnightDutyNotify.holidayNotifyEnabled ? ' · 紅日' : ''}`
@@ -611,36 +617,44 @@ const StoreManagement: React.FC = () => {
               </div>
 
               <hr className="border-gray-200" />
-              <p className="text-sm font-medium text-gray-800">額外服務準備 WhatsApp 通知</p>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={form.extraServiceNotifyEnabled}
-                  onChange={(e) =>
-                    setForm({ ...form, extraServiceNotifyEnabled: e.target.checked })
-                  }
-                />
-                球友勾選額外服務／加租場地時即時通知（方便準備教練、發球機、單人場等）
-              </label>
-              {form.extraServiceNotifyEnabled && (
-                <div>
-                  <label className="block text-xs text-gray-500 mb-1">
-                    通知對象（逗號分隔）：電話或 WhatsApp chatId
-                  </label>
-                  <textarea
-                    className="w-full border rounded-md px-3 py-2 text-sm"
-                    rows={2}
-                    placeholder="91234567, 85298765432"
-                    value={form.extraServiceNotifyPhones}
+              <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 space-y-3">
+                <p className="text-sm font-semibold text-gray-900">
+                  額外服務準備 WhatsApp 通知
+                </p>
+                <p className="text-xs text-gray-600">
+                  用 Meta template <code className="text-[11px]">extra_service_prepare_notify</code>
+                  。球友勾選額外服務／加租場地時，會即時 WhatsApp 通知以下電話。
+                </p>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.extraServiceNotifyEnabled}
                     onChange={(e) =>
-                      setForm({ ...form, extraServiceNotifyPhones: e.target.value })
+                      setForm({ ...form, extraServiceNotifyEnabled: e.target.checked })
                     }
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    訊息會列出店鋪、場地、時段、球友同「請準備」清單。
-                  </p>
-                </div>
-              )}
+                  啟用通知
+                </label>
+                {form.extraServiceNotifyEnabled && (
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      接收電話（逗號或換行分隔；8 位會自動加 852）
+                    </label>
+                    <textarea
+                      className="w-full border border-amber-200 rounded-md px-3 py-2 text-sm bg-white"
+                      rows={3}
+                      placeholder={'91234567\n98765432'}
+                      value={form.extraServiceNotifyPhones}
+                      onChange={(e) =>
+                        setForm({ ...form, extraServiceNotifyPhones: e.target.value })
+                      }
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      可填多個號碼，例如店長 + 值班同事。
+                    </p>
+                  </div>
+                )}
+              </div>
 
               <hr className="border-gray-200" />
               <p className="text-sm font-medium text-gray-800">夜間值班 OpenWA 通知</p>

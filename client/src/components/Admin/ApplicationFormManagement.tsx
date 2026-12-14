@@ -11,7 +11,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   MegaphoneIcon,
+  ClipboardDocumentIcon,
+  CheckIcon,
 } from '@heroicons/react/24/outline';
+import { useOptionalStoreAdmin } from '../../contexts/StoreAdminContext';
 
 type StoreOption = { _id: string; name: string; slug: string };
 
@@ -104,6 +107,8 @@ function renderTemplatePreview(template: string, data: Record<string, string>) {
 }
 
 const ApplicationFormManagement: React.FC = () => {
+  const storeAdmin = useOptionalStoreAdmin();
+  const lockedStoreId = storeAdmin?.store?._id || '';
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [filterStore, setFilterStore] = useState('');
   const [forms, setForms] = useState<ApplicationFormDoc[]>([]);
@@ -112,6 +117,7 @@ const ApplicationFormManagement: React.FC = () => {
   const [creating, setCreating] = useState(false);
   const [submissionsForm, setSubmissionsForm] = useState<ApplicationFormDoc | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [submissionsPage, setSubmissionsPage] = useState(1);
   const [submissionsPagination, setSubmissionsPagination] = useState({
     page: 1,
@@ -151,16 +157,19 @@ const ApplicationFormManagement: React.FC = () => {
   const loadStores = useCallback(async () => {
     try {
       const res = await axios.get('/stores/admin/all');
-      setStores(res.data.stores || []);
+      const list = (res.data.stores || []) as StoreOption[];
+      setStores(list);
     } catch {
       setStores([]);
     }
   }, []);
 
+  const effectiveFilterStore = lockedStoreId || filterStore;
+
   const loadForms = useCallback(async () => {
     try {
       setLoading(true);
-      const params = filterStore ? `?store=${filterStore}` : '';
+      const params = effectiveFilterStore ? `?store=${effectiveFilterStore}` : '';
       const res = await axios.get(`/application-forms${params}`);
       setForms(res.data.forms || []);
     } catch (e) {
@@ -169,11 +178,31 @@ const ApplicationFormManagement: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [filterStore]);
+  }, [effectiveFilterStore]);
 
   useEffect(() => {
     void loadStores();
   }, [loadStores]);
+
+  useEffect(() => {
+    const currentStore = storeAdmin?.store;
+    if (!currentStore) return;
+    setStores((prev) => {
+      if (prev.some((s) => s._id === currentStore._id)) return prev;
+      return [
+        {
+          _id: currentStore._id,
+          name: currentStore.name,
+          slug: currentStore.slug,
+        },
+        ...prev,
+      ];
+    });
+  }, [storeAdmin?.store]);
+
+  useEffect(() => {
+    if (lockedStoreId) setFilterStore(lockedStoreId);
+  }, [lockedStoreId]);
 
   useEffect(() => {
     void loadForms();
@@ -183,7 +212,7 @@ const ApplicationFormManagement: React.FC = () => {
     setCreating(true);
     setEditing(null);
     setFormState({
-      store: filterStore || stores[0]?._id || '',
+      store: lockedStoreId || filterStore || stores[0]?._id || '',
       title: '',
       slug: '',
       description: '',
@@ -237,6 +266,31 @@ const ApplicationFormManagement: React.FC = () => {
   const closeEditor = () => {
     setCreating(false);
     setEditing(null);
+  };
+
+  const copyPublicLink = async (slug: string) => {
+    const url = publicUrl(slug);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'absolute';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedSlug(slug);
+      window.setTimeout(() => {
+        setCopiedSlug((cur) => (cur === slug ? null : cur));
+      }, 2000);
+    } catch {
+      alert(`複製失敗，請手動複製：\n${url}`);
+    }
   };
 
   const updateField = (idx: number, patch: Partial<FormField>) => {
@@ -562,21 +616,23 @@ const ApplicationFormManagement: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2 items-center">
-        <label className="text-sm text-gray-600">店鋪篩選</label>
-        <select
-          className="border rounded-lg px-3 py-2 text-sm"
-          value={filterStore}
-          onChange={(e) => setFilterStore(e.target.value)}
-        >
-          <option value="">全部店鋪</option>
-          {stores.map((s) => (
-            <option key={s._id} value={s._id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!lockedStoreId && (
+        <div className="flex flex-wrap gap-2 items-center">
+          <label className="text-sm text-gray-600">店鋪篩選</label>
+          <select
+            className="border rounded-lg px-3 py-2 text-sm"
+            value={filterStore}
+            onChange={(e) => setFilterStore(e.target.value)}
+          >
+            <option value="">全部店鋪</option>
+            {stores.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {loading ? (
         <div className="text-center py-12 text-gray-500">載入中…</div>
@@ -601,14 +657,34 @@ const ApplicationFormManagement: React.FC = () => {
                     {form.isActive ? '開啟' : '關閉'}
                   </span>
                 </div>
-                <a
-                  href={publicUrl(form.slug)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-primary-600 hover:underline break-all"
-                >
-                  {publicUrl(form.slug)}
-                </a>
+                <div className="mt-1 flex items-center gap-1.5 min-w-0">
+                  <a
+                    href={publicUrl(form.slug)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-primary-600 hover:underline break-all min-w-0"
+                  >
+                    {publicUrl(form.slug)}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void copyPublicLink(form.slug)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50"
+                    title="複製公開連結"
+                  >
+                    {copiedSlug === form.slug ? (
+                      <>
+                        <CheckIcon className="w-3.5 h-3.5 text-green-600" />
+                        已複製
+                      </>
+                    ) : (
+                      <>
+                        <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                        複製
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
               <div className="flex flex-wrap gap-2 shrink-0">
                 <button
@@ -661,6 +737,7 @@ const ApplicationFormManagement: React.FC = () => {
                   className="mt-1 w-full border rounded-lg px-3 py-2"
                   value={formState.store}
                   onChange={(e) => setFormState((s) => ({ ...s, store: e.target.value }))}
+                  disabled={!!lockedStoreId}
                 >
                   <option value="">請選擇</option>
                   {stores.map((s) => (
@@ -680,12 +757,33 @@ const ApplicationFormManagement: React.FC = () => {
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-700">Slug（公開網址）</label>
-                <input
-                  className="mt-1 w-full border rounded-lg px-3 py-2 font-mono text-sm"
-                  placeholder="留空則由標題自動產生"
-                  value={formState.slug}
-                  onChange={(e) => setFormState((s) => ({ ...s, slug: e.target.value }))}
-                />
+                <div className="mt-1 flex gap-2">
+                  <input
+                    className="flex-1 border rounded-lg px-3 py-2 font-mono text-sm"
+                    placeholder="留空則由標題自動產生"
+                    value={formState.slug}
+                    onChange={(e) => setFormState((s) => ({ ...s, slug: e.target.value }))}
+                  />
+                  {formState.slug.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => void copyPublicLink(formState.slug.trim())}
+                      className="shrink-0 inline-flex items-center gap-1 px-3 py-2 text-xs rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50"
+                    >
+                      {copiedSlug === formState.slug.trim() ? (
+                        <>
+                          <CheckIcon className="w-3.5 h-3.5 text-green-600" />
+                          已複製
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                          複製連結
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
                 <p className="text-xs text-gray-500 mt-1">公開頁：/{formState.slug || 'your-slug'}</p>
               </div>
               <div>

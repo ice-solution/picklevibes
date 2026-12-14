@@ -1,5 +1,6 @@
 import type { Location } from 'react-router-dom';
 import type { User } from '../contexts/AuthContext';
+import { hasRole } from './userRoles';
 
 const AUTH_PATHS = new Set(['/login', '/register', '/forgot-password']);
 
@@ -15,15 +16,15 @@ export function parseStoreSlugFromAdminPath(pathname?: string | null): string | 
 
 export function canOpenAdminV2(user?: User | null): boolean {
   if (!user) return false;
-  if (user.isPlatformAdmin || user.role === 'admin') return true;
-  return user.role === 'staff' && (user.managedStores?.length ?? 0) > 0;
+  if (user.isPlatformAdmin || hasRole(user, 'admin')) return true;
+  return hasRole(user, 'staff') && (user.managedStores?.length ?? 0) > 0;
 }
 
 /** 跨店取最高權限：manager > staff > shareholder */
 export function getEffectiveStoreRole(user?: User | null): StoreMembershipRole | null {
   if (!user) return null;
-  if (user.isPlatformAdmin || user.role === 'admin') return 'platform';
-  if (user.role !== 'staff') return null;
+  if (user.isPlatformAdmin || hasRole(user, 'admin')) return 'platform';
+  if (!hasRole(user, 'staff')) return null;
   const roles = (user.managedStores || []).map((s) =>
     String(s.membershipRole || 'staff').toLowerCase()
   );
@@ -53,7 +54,7 @@ export function getPostAuthRedirectPath(
 
 export function canAccessStoreAdmin(user: User | null | undefined, storeSlug: string): boolean {
   if (!user || !storeSlug) return false;
-  if (user.isPlatformAdmin || user.role === 'admin') return true;
+  if (user.isPlatformAdmin || hasRole(user, 'admin')) return true;
   return (user.managedStores || []).some((s) => s.slug === storeSlug);
 }
 
@@ -62,7 +63,7 @@ export function getMembershipRoleForStore(
   storeSlug: string
 ): StoreMembershipRole | null {
   if (!user || !storeSlug) return null;
-  if (user.isPlatformAdmin || user.role === 'admin') return 'platform';
+  if (user.isPlatformAdmin || hasRole(user, 'admin')) return 'platform';
   const match = (user.managedStores || []).find((s) => s.slug === storeSlug);
   if (!match) return null;
   const r = String(match.membershipRole || 'staff').toLowerCase();
@@ -77,7 +78,7 @@ export function getMembershipModulesForStore(
   storeSlug: string
 ): string[] | null {
   if (!user || !storeSlug) return [];
-  if (user.isPlatformAdmin || user.role === 'admin') return null;
+  if (user.isPlatformAdmin || hasRole(user, 'admin')) return null;
   const match = (user.managedStores || []).find((s) => s.slug === storeSlug);
   if (!match) return [];
   if (Object.prototype.hasOwnProperty.call(match, 'modules')) {

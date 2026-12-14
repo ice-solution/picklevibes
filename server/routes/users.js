@@ -121,7 +121,8 @@ router.get('/', [auth, adminAuth], async (req, res) => {
       const shareUserIds = [...new Set(shareRows.map((r) => String(r.user)))];
       query._id = { $in: shareUserIds };
     } else if (role) {
-      query.role = role;
+      const { roleQuery } = require('../utils/userRoles');
+      query.$and = [...(query.$and || []), roleQuery(role)];
     }
     if (membershipLevel) query.membershipLevel = membershipLevel;
 
@@ -182,11 +183,15 @@ router.get('/', [auth, adminAuth], async (req, res) => {
       shareholderStoresByUser.set(key, list);
     }
 
+    const { getRoles, ensureRolesArray } = require('../utils/userRoles');
     const usersWithBalance = users.map((user) => {
+      ensureRolesArray(user);
       const balance = balanceByUser.get(String(user._id));
       const shareholderStores = shareholderStoresByUser.get(String(user._id)) || [];
+      const obj = user.toObject();
       return {
-        ...user.toObject(),
+        ...obj,
+        roles: getRoles(user),
         balance: balance ? balance.balance : 0,
         totalRecharged: balance ? balance.totalRecharged : 0,
         totalSpent: balance ? balance.totalSpent : 0,
@@ -216,10 +221,11 @@ router.get('/', [auth, adminAuth], async (req, res) => {
 // @access  Private (Admin)
 router.get('/stats', [auth, adminAuth], async (req, res) => {
   try {
+    const { roleQuery } = require('../utils/userRoles');
     const totalUsers = await User.countDocuments();
     const activeUsers = await User.countDocuments({ isActive: true });
-    const adminUsers = await User.countDocuments({ role: 'admin' });
-    const coachUsers = await User.countDocuments({ role: 'coach' });
+    const adminUsers = await User.countDocuments(roleQuery('admin'));
+    const coachUsers = await User.countDocuments(roleQuery('coach'));
     const vipUsers = await User.countDocuments({ membershipLevel: 'vip' });
     
     // 按會員等級統計
@@ -323,15 +329,27 @@ router.put('/:id/profile', [
 });
 
 // @route   PUT /api/users/:id/role
-// @desc    更新用戶角色 (僅管理員)
+// @desc    更新用戶角色 (僅管理員)；支援 role 單選或 roles[] 多選
 // @access  Private (Admin)
 router.put('/:id/role', [
   auth,
   adminAuth,
-  body('role').isIn(['user', 'admin', 'coach', 'athlete']).withMessage('角色必須是 user、admin、coach 或 athlete'),
+  body('role')
+    .optional()
+    .isIn(['user', 'admin', 'coach', 'athlete'])
+    .withMessage('角色必須是 user、admin、coach 或 athlete'),
+  body('roles')
+    .optional()
+    .isArray({ min: 1 })
+    .withMessage('roles 須為非空陣列'),
+  body('roles.*')
+    .optional()
+    .isIn(['user', 'admin', 'coach', 'athlete', 'staff'])
+    .withMessage('roles 內含無效角色'),
   body('athleteDays').optional().isInt({ min: 1, max: 365 }).withMessage('選手期限須為 1–365 日'),
 ], async (req, res) => {
   try {
+    const { applyRolesToUser, getRoles, hasRole } = require('../utils/userRoles');
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ 
@@ -340,8 +358,12 @@ router.put('/:id/role', [
       });
     }
     
-    const { role, athleteDays } = req.body;
+    const { role, roles, athleteDays } = req.body;
     const userId = req.params.id;
+
+    if (!role && !Array.isArray(roles)) {
+      return res.status(400).json({ message: '請提供 role 或 roles' });
+    }
     
     // 不能修改自己的角色
     if (userId === req.user.id) {
@@ -353,24 +375,38 @@ router.put('/:id/role', [
       return res.status(404).json({ message: '用戶不存在' });
     }
 
-    if (role === 'athlete') {
-      const days = Number(athleteDays) || 30;
-      user.role = 'athlete';
-      user.roleExpiry = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
-    } else {
-      user.role = role;
-      user.roleExpiry = null;
+    // 保留既有 staff（由店鋪指派管理），避免 Admin 改角色時誤清
+    const keepStaff = hasRole(user, 'staff');
+    let nextRoles = Array.isArray(roles) ? [...roles] : [role];
+    if (keepStaff && !nextRoles.includes('staff')) {
+      nextRoles.push('staff');
     }
+    // admin 與能力角色互斥：選了 admin 就只留 admin（+staff 若有）
+    if (nextRoles.includes('admin')) {
+      nextRoles = keepStaff ? ['admin', 'staff'] : ['admin'];
+    }
+
+    const willBeAthlete = nextRoles.includes('athlete');
+    applyRolesToUser(user, nextRoles, {
+      athleteDays: willBeAthlete ? athleteDays : undefined,
+      clearAthleteExpiry: !willBeAthlete,
+    });
     
     await user.save();
+
+    const finalRoles = getRoles(user);
+    const msg = willBeAthlete
+      ? `角色已更新（含選手${athleteDays != null ? `，${Number(athleteDays)} 日` : ''}）`
+      : '用戶角色更新成功';
     
     res.json({
-      message: role === 'athlete' ? `已設為選手（${Number(athleteDays) || 30} 日）` : '用戶角色更新成功',
+      message: msg,
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
+        roles: finalRoles,
         roleExpiry: user.roleExpiry,
         membershipLevel: user.membershipLevel
       }

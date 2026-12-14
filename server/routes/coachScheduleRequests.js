@@ -28,7 +28,8 @@ function formatDateLabelHK(d) {
 // @access  Private (coach)
 router.get('/my', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '僅教練可查看' });
     }
     const requests = await CoachScheduleRequest.find({ coach: req.user.id })
@@ -85,7 +86,8 @@ router.post(
   ],
   async (req, res) => {
     try {
-      if (req.user.role !== 'coach') {
+      const { hasRole } = require('../utils/userRoles');
+      if (!hasRole(req.user, 'coach')) {
         return res.status(403).json({ message: '僅教練可提交要請' });
       }
 

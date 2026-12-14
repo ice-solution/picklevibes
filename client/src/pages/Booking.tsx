@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useBooking } from '../contexts/BookingContext';
 import { applyBookingVipDiscount, resolveMaxAdvanceDays } from '../utils/memberBenefits';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import StoreSelector from '../components/Booking/StoreSelector';
-import type { StoreSummary } from '../contexts/BookingContext';
-import CourtSelector from '../components/Booking/CourtSelector';
-import DateSelector from '../components/Booking/DateSelector';
-import TimeSlotSelector from '../components/Booking/TimeSlotSelector';
+import CourtAvailabilityGrid from '../components/Booking/CourtAvailabilityGrid';
 import PlayerForm from '../components/Booking/PlayerForm';
 import BookingSummary from '../components/Booking/BookingSummary';
 import BackToTop from '../components/Common/BackToTop';
@@ -17,8 +14,11 @@ import { CalendarDaysIcon, ClockIcon, UsersIcon } from '@heroicons/react/24/outl
 
 const Booking: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { 
     stores,
+    courts,
     selectedStore,
     selectedCourt, 
     selectedDate, 
@@ -45,8 +45,10 @@ const Booking: React.FC = () => {
   } = useBooking();
   
   const { user } = useAuth();
-  const [currentStep, setCurrentStep] = useState(1);
+  const stepFromUrl = Number(searchParams.get('step') || '1');
+  const currentStep = Number.isFinite(stepFromUrl) ? Math.min(3, Math.max(1, stepFromUrl)) : 1;
   const [availability, setAvailability] = useState<any>(null);
+  const [availabilityEpoch, setAvailabilityEpoch] = useState(0);
   const [maxAdvanceDaysByRole, setMaxAdvanceDaysByRole] = useState<Record<string, number>>({ user: 7, coach: 14, admin: 30 });
   const [bookingFormData, setBookingFormData] = useState({
     totalPlayers: 1,
@@ -56,6 +58,20 @@ const Booking: React.FC = () => {
   });
   const stepSectionRef = useRef<HTMLDivElement>(null);
   const skipInitialFocusRef = useRef(true);
+  /** 剛 push 下一步時略過一次「資料唔齊就踢返 step1」，避免 race */
+  const skipStepClampRef = useRef(false);
+
+  const goToStep = useCallback(
+    (step: number, mode: 'push' | 'replace' = 'push') => {
+      const next = Math.min(3, Math.max(1, step));
+      if (mode === 'push' && next > 1) skipStepClampRef.current = true;
+      const params = new URLSearchParams(searchParams);
+      if (next <= 1) params.delete('step');
+      else params.set('step', String(next));
+      setSearchParams(params, { replace: mode === 'replace' });
+    },
+    [searchParams, setSearchParams]
+  );
 
   // 調試：監控 bookingFormData 變化
   useEffect(() => {
@@ -97,13 +113,23 @@ const Booking: React.FC = () => {
   }, [currentStep, focusStepSection]);
   useEffect(() => {
     fetchStores();
-  }, [fetchStores]);
+    fetchCourts(null);
+    setAvailabilityEpoch((n) => n + 1);
+  }, [fetchStores, fetchCourts]);
 
+  // 切回分頁：只刷新可訂格（唔重複拉 stores／courts，避免爆 batch）
   useEffect(() => {
-    if (selectedStore?._id) {
-      fetchCourts(selectedStore._id);
-    }
-  }, [selectedStore?._id, fetchCourts]);
+    let last = 0;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - last < 15000) return; // 15 秒內最多一次
+      last = now;
+      setAvailabilityEpoch((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   // 載入預約設定（依 role 的可預約天數）
   useEffect(() => {
@@ -118,6 +144,27 @@ const Booking: React.FC = () => {
     };
     loadBookingConfig();
   }, []);
+
+  // URL step 同資料唔齊：退回可達步驟（瀏覽器 back／直接開 link）
+  useEffect(() => {
+    if (skipStepClampRef.current) {
+      skipStepClampRef.current = false;
+      return;
+    }
+    const hasSlot = Boolean(selectedCourt && selectedDate && selectedTimeSlot);
+    if (currentStep >= 2 && !hasSlot) {
+      goToStep(1, 'replace');
+      return;
+    }
+    if (currentStep >= 3) {
+      const infoOk =
+        bookingFormData.totalPlayers > 0 &&
+        bookingFormData.contactName.trim() !== '' &&
+        bookingFormData.contactEmail.trim() !== '' &&
+        bookingFormData.contactPhone.trim() !== '';
+      if (!infoOk) goToStep(2, 'replace');
+    }
+  }, [currentStep, selectedCourt, selectedDate, selectedTimeSlot, bookingFormData, goToStep]);
 
   useEffect(() => {
     if (error) {
@@ -160,19 +207,15 @@ const Booking: React.FC = () => {
   const maxAdvanceDays = resolveMaxAdvanceDays(user, maxAdvanceDaysByRole);
 
   const steps = [
-    { id: 1, name: t('bookingPage.steps.store'), icon: CalendarDaysIcon },
-    { id: 2, name: t('bookingPage.steps.court'), icon: CalendarDaysIcon },
-    { id: 3, name: t('bookingPage.steps.dateTime'), icon: ClockIcon },
-    { id: 4, name: t('bookingPage.steps.info'), icon: UsersIcon },
-    { id: 5, name: t('bookingPage.steps.confirm'), icon: CalendarDaysIcon }
+    { id: 1, name: t('bookingPage.steps.slot'), icon: ClockIcon },
+    { id: 2, name: t('bookingPage.steps.info'), icon: UsersIcon },
+    { id: 3, name: t('bookingPage.steps.confirm'), icon: CalendarDaysIcon }
   ];
 
   const canProceed = () => {
     switch (currentStep) {
-      case 1: return selectedStore !== null;
-      case 2: return selectedCourt !== null;
-      case 3: return selectedDate !== '' && selectedTimeSlot !== null;
-      case 4: return bookingFormData.totalPlayers > 0 && 
+      case 1: return selectedCourt !== null && selectedDate !== '' && selectedTimeSlot !== null;
+      case 2: return bookingFormData.totalPlayers > 0 && 
                      bookingFormData.contactName.trim() !== '' &&
                      bookingFormData.contactEmail.trim() !== '' &&
                      bookingFormData.contactPhone.trim() !== '';
@@ -181,14 +224,15 @@ const Booking: React.FC = () => {
   };
 
   const nextStep = () => {
-    if (canProceed() && currentStep < 5) {
-      setCurrentStep(currentStep + 1);
+    if (canProceed() && currentStep < 3) {
+      goToStep(currentStep + 1, 'push');
     }
   };
 
   const prevStep = () => {
     if (currentStep > 1) {
-      setCurrentStep(currentStep - 1);
+      // 優先用瀏覽器 history，同系統返回鍵一致
+      navigate(-1);
     }
   };
 
@@ -204,8 +248,9 @@ const Booking: React.FC = () => {
       contactPhone: ''
     });
     setAvailability(null);
-    // 預約現在使用積分支付，不再需要支付狀態重置
-    setCurrentStep(1);
+    goToStep(1, 'replace');
+    fetchCourts(null);
+    setAvailabilityEpoch((n) => n + 1);
   };
 
   // 處理預約數據編輯
@@ -336,7 +381,7 @@ const Booking: React.FC = () => {
         )}
 
         {/* Loading */}
-        {loading && (
+        {loading && courts.length === 0 && (
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
             <p className="mt-4 text-gray-600">{t('bookingPage.loading')}</p>
@@ -344,7 +389,7 @@ const Booking: React.FC = () => {
         )}
 
         {/* Booking Form */}
-        {!loading && (
+        {!(loading && courts.length === 0) && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-8 min-w-0">
             {/* Main Content */}
             <div className="lg:col-span-2 min-w-0">
@@ -355,60 +400,29 @@ const Booking: React.FC = () => {
                 className="bg-white rounded-2xl shadow-lg p-4 sm:p-8 overflow-hidden outline-none scroll-mt-20"
               >
                 {currentStep === 1 && (
-                  <StoreSelector
-                    stores={stores}
-                    selectedStore={selectedStore}
-                    onSelect={(s: StoreSummary) => {
-                      setSelectedStore(s);
-                      fetchCourts(s._id);
-                      setCurrentStep(2);
+                  <CourtAvailabilityGrid
+                    maxAdvanceDays={maxAdvanceDays}
+                    refreshKey={availabilityEpoch}
+                    selectedCourtId={selectedCourt?._id}
+                    selectedTimeSlot={selectedTimeSlot}
+                    onPick={({ court, date, timeSlot, availability: avail }) => {
+                      const storeRef = (court as any).store;
+                      const storeId =
+                        storeRef && typeof storeRef === 'object'
+                          ? String(storeRef._id)
+                          : String(storeRef || '');
+                      const matched = stores.find((s) => s._id === storeId);
+                      if (matched) setSelectedStore(matched);
+                      setSelectedCourt(court as any);
+                      setSelectedDate(date);
+                      setSelectedTimeSlot(timeSlot);
+                      setAvailability(avail);
+                      goToStep(2, 'push');
                     }}
-                    loading={loading && stores.length === 0}
                   />
                 )}
 
                 {currentStep === 2 && (
-                  <CourtSelector
-                    onSelect={(court) => {
-                      setSelectedCourt(court);
-                      setCurrentStep(3);
-                    }}
-                    selectedCourt={selectedCourt}
-                  />
-                )}
-
-                {currentStep === 3 && (
-                  <div className="space-y-8">
-                    <DateSelector
-                      onSelect={(date) => {
-                        if (date !== selectedDate) {
-                          setSelectedTimeSlot(null);
-                          setAvailability(null);
-                        }
-                        setSelectedDate(date);
-                      }}
-                      selectedDate={selectedDate}
-                      maxAdvanceDays={maxAdvanceDays}
-                    />
-                    {selectedDate && selectedCourt && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3 }}
-                      >
-                        <TimeSlotSelector
-                          court={selectedCourt}
-                          date={selectedDate}
-                          onSelect={setSelectedTimeSlot}
-                          selectedTimeSlot={selectedTimeSlot}
-                          onAvailabilityChange={setAvailability}
-                        />
-                      </motion.div>
-                    )}
-                  </div>
-                )}
-
-                {currentStep === 4 && (
                   <PlayerForm
                     formData={bookingFormData}
                     onFormDataChange={handlePlayerFormChange}
@@ -416,7 +430,7 @@ const Booking: React.FC = () => {
                   />
                 )}
 
-                {currentStep === 5 && (
+                {currentStep === 3 && (
                   <BookingSummary
                     court={selectedCourt}
                     date={selectedDate}
@@ -438,8 +452,7 @@ const Booking: React.FC = () => {
                   />
                 )}
 
-                {/* Navigation：選店／選場已點擊即前進，這兩步唔顯示「下一步」 */}
-                {currentStep < 5 && currentStep !== 1 && currentStep !== 2 && (
+                {currentStep === 2 && (
                   <div className="flex justify-between gap-3 mt-8 pt-6 border-t border-gray-200 sticky bottom-0 bg-white/95 backdrop-blur-sm py-3 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:py-0 sm:mx-0 sm:px-0 z-10">
                     <button
                       type="button"
@@ -461,19 +474,6 @@ const Booking: React.FC = () => {
                     >
                       {t('bookingPage.nav.next')}
                     </button>
-                  </div>
-                )}
-                {(currentStep === 1 || currentStep === 2) && (
-                  <div className="mt-6 pt-4 border-t border-gray-100">
-                    {currentStep === 2 && (
-                      <button
-                        type="button"
-                        onClick={prevStep}
-                        className="min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium bg-gray-100 text-gray-700 hover:bg-gray-200"
-                      >
-                        {t('bookingPage.nav.prev')}
-                      </button>
-                    )}
                   </div>
                 )}
               </div>

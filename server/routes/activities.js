@@ -680,8 +680,8 @@ router.get('/', async (req, res) => {
 // @access  Private (Coach only)
 router.get('/coach', auth, async (req, res) => {
   try {
-    // 檢查用戶是否為教練
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '只有教練可以訪問此功能' });
     }
 
@@ -722,7 +722,8 @@ router.get('/coach', auth, async (req, res) => {
 // @access  Private (Coach only)
 router.get('/coach-courses', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
 
@@ -764,7 +765,8 @@ router.get('/coach-courses', auth, async (req, res) => {
 // @access  Private (Coach only)
 router.get('/coach-calendar', auth, async (req, res) => {
   try {
-    if (req.user.role !== 'coach') {
+    const { hasRole } = require('../utils/userRoles');
+    if (!hasRole(req.user, 'coach')) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
 
