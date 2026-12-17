@@ -21,6 +21,44 @@ const {
   formatCourtDuplicateKeyError,
 } = require('../utils/courtSlug');
 const { normalizeCourtExtraServicesInput } = require('../utils/courtExtraServices');
+const { findUserByPhone } = require('../services/botUserService');
+const {
+  buildPricingForUser,
+  calculateDuration: memberCalculateDuration,
+} = require('../services/botAvailabilityService');
+
+/** 公開／Bot 共用：登入用戶或 phone → 會員，用來計 finalCost */
+async function resolveMemberForAvailabilityPricing(req) {
+  if (req.user) return req.user;
+  const phone = String(
+    req.query?.phone || req.body?.phone || ''
+  ).trim();
+  if (!phone) return null;
+  try {
+    return await findUserByPhone(phone);
+  } catch (error) {
+    console.warn('[availability] findUserByPhone failed:', error.message);
+    return null;
+  }
+}
+
+function buildSlotPricing(court, bookingDate, startTime, endTime, memberUser) {
+  const duration = memberCalculateDuration(String(startTime), String(endTime));
+  const basePrice = court.getPriceForTime(startTime, bookingDate);
+  const listTotal = Math.round(basePrice * (duration / 60));
+  const slotName = court.getTimeSlotName(startTime, bookingDate);
+  const hour = parseInt(String(startTime).split(':')[0], 10);
+  const isWeekend = bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
+  const isPeakHour = isWeekend || (hour >= 18 && hour < 23);
+  const memberPricing = buildPricingForUser(listTotal, duration, memberUser);
+  return {
+    basePrice,
+    duration,
+    isPeakHour,
+    slotName,
+    ...memberPricing,
+  };
+}
 
 async function assertExtraServiceTargetsSameStore(storeId, extras, selfCourtId = null) {
   const courtTargets = (extras || [])
@@ -190,9 +228,9 @@ router.get('/:id', async (req, res) => {
 });
 
 // @route   POST /api/courts/:id/availability/batch
-// @desc    批量檢查場地時間段可用性
+// @desc    批量檢查場地時間段可用性（可選 phone／登入 → pricing.totalPrice 為最終應付）
 // @access  Public
-router.post('/:id/availability/batch', batchLimiter, async (req, res) => {
+router.post('/:id/availability/batch', optionalAuth, batchLimiter, async (req, res) => {
   try {
     const court = await Court.findById(req.params.id);
     
@@ -207,6 +245,8 @@ router.post('/:id/availability/batch', batchLimiter, async (req, res) => {
         message: '請提供日期和時間段陣列' 
       });
     }
+
+    const memberUser = await resolveMemberForAvailabilityPricing(req);
     
     // 檢查場地是否可用
     if (!court.isAvailable()) {
@@ -253,26 +293,17 @@ router.post('/:id/availability/batch', batchLimiter, async (req, res) => {
             };
           }
 
-          const duration = calculateDuration(slot.startTime, slot.endTime);
-          const basePrice = court.getPriceForTime(slot.startTime, bookingDate);
-          const totalPrice = Math.round(basePrice * (duration / 60));
-          const slotName = court.getTimeSlotName(slot.startTime, bookingDate);
-
-          const hour = parseInt(slot.startTime.split(':')[0], 10);
-          const isWeekend = bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
-          const isPeakHour = isWeekend || (hour >= 18 && hour < 23);
-
           return {
             startTime: slot.startTime,
             endTime: slot.endTime,
             available: true,
-            pricing: {
-              basePrice,
-              totalPrice,
-              duration,
-              isPeakHour,
-              slotName,
-            },
+            pricing: buildSlotPricing(
+              court,
+              bookingDate,
+              slot.startTime,
+              slot.endTime,
+              memberUser
+            ),
           };
         } catch (error) {
           console.error(`檢查時間段 ${slot.startTime}-${slot.endTime} 可用性錯誤:`, error);
@@ -299,9 +330,9 @@ router.post('/:id/availability/batch', batchLimiter, async (req, res) => {
 });
 
 // @route   GET /api/courts/:id/availability
-// @desc    檢查場地可用性
+// @desc    檢查場地可用性；?phone= 或登入後 pricing.totalPrice／finalCost 為最終應付（含 VIP／活動）
 // @access  Public
-router.get('/:id/availability', [
+router.get('/:id/availability', optionalAuth, [
   query('date').isISO8601().withMessage('請提供有效的日期格式'),
   query('startTime').matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('請提供有效的開始時間'),
   query('endTime').matches(/^([0-1]?[0-9]|2[0-4]):[0-5][0-9]$/).withMessage('請提供有效的結束時間')
@@ -323,30 +354,14 @@ router.get('/:id/availability', [
     }
 
     const bookingDate = parseBookingDate(date);
-    const startParts = String(startTime).split(':').map(Number);
-    const endParts = String(endTime).split(':').map(Number);
-    let durationMins =
-      (endParts[0] * 60 + (endParts[1] || 0)) - (startParts[0] * 60 + (startParts[1] || 0));
-    // 結束 24:00 或跨日
-    if (durationMins <= 0 && (String(endTime) === '24:00' || endParts[0] === 24)) {
-      durationMins = 24 * 60 - (startParts[0] * 60 + (startParts[1] || 0));
-    }
-    if (durationMins <= 0) {
-      durationMins = calculateDuration(String(startTime), String(endTime));
-    }
-    const basePrice = court.getPriceForTime(startTime, bookingDate);
-    const totalPrice = (basePrice * durationMins) / 60;
-    const slotName = court.getTimeSlotName(startTime, bookingDate);
-    const hour = startParts[0] || 0;
-    const isWeekend = bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
-    const isPeakHour = isWeekend || (hour >= 18 && hour < 23);
-    const pricing = {
-      basePrice,
-      totalPrice,
-      duration: durationMins,
-      isPeakHour,
-      slotName,
-    };
+    const memberUser = await resolveMemberForAvailabilityPricing(req);
+    const pricing = buildSlotPricing(
+      court,
+      bookingDate,
+      startTime,
+      endTime,
+      memberUser
+    );
     
     // 檢查場地是否可用（仍回傳 pricing，方便後台估價／兌換碼）
     if (!court.isAvailable()) {

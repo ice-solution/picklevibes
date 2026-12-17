@@ -69,14 +69,16 @@ function buildPricingForUser(listTotal, durationMinutes, user) {
   return {
     listPrice,
     finalCost,
+    /** 對外報價／扣款一律用最終應付 */
     totalPrice: finalCost,
     vipRatePrice,
     extraOff,
-    vipDiscount: Math.max(0, listPrice - finalCost),
+    /** 僅 VIP／會籍倍率減額（唔包第二小時半價）；半價見 extraOff */
+    vipDiscount: Math.max(0, listPrice - vipRatePrice),
     memberMatched: true,
     hasMemberDiscount: true,
     membershipLevel: user.membershipLevel || null,
-    discountLabel: bookingVipDiscountLabel(user, durationMinutes),
+    discountLabel: bookingVipDiscountLabel(user, durationMinutes, vipRatePrice, listPrice),
   };
 }
 
