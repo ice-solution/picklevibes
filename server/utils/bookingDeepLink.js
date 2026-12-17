@@ -63,14 +63,15 @@ function evaluateBookingDateWindow(dateYmd, maxAdvanceDays) {
   };
 }
 
-function buildBookingUrls(storeSlug, courtSlug, date) {
+function buildBookingUrls(storeSlug, courtSlug, date, courtId) {
   const base = getPublicWebBase();
   let path = `/booking/${storeSlug}`;
   if (courtSlug) path += `/${courtSlug}`;
   if (date) path += `/${date}`;
-  const full = `${base}${path}`;
+  const qs = courtId ? `?courtId=${encodeURIComponent(String(courtId))}` : '';
+  const full = `${base}${path}${qs}`;
   const deep =
-    courtSlug && date ? `${base}/${storeSlug}/${courtSlug}/${date}` : null;
+    courtSlug && date ? `${base}/${storeSlug}/${courtSlug}/${date}${qs}` : null;
   return { booking: full, deepLink: deep };
 }
 
@@ -255,7 +256,7 @@ async function resolveBookingDeepLink({
   }
 
   result.court = serializeCourt(court);
-  result.urls = buildBookingUrls(store.slug, court.slug, null);
+  result.urls = buildBookingUrls(store.slug, court.slug, null, court._id);
 
   if (!date) {
     return result;
@@ -268,7 +269,7 @@ async function resolveBookingDeepLink({
   }
 
   result.date = date;
-  result.urls = buildBookingUrls(store.slug, court.slug, date);
+  result.urls = buildBookingUrls(store.slug, court.slug, date, court._id);
 
   const window = evaluateBookingDateWindow(date, maxAdvanceDays);
   result.bookingWindow = {

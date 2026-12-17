@@ -92,12 +92,17 @@ export function pickBookingPrefillSearch(
   const src = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   const out = new URLSearchParams();
   for (const key of BOOKING_PREFILL_QUERY_KEYS) {
+    // courtId 若喺 extra 明確傳入（包括 null），唔好沿用舊 query
+    if (key === 'courtId' && extra && Object.prototype.hasOwnProperty.call(extra, 'courtId')) {
+      continue;
+    }
     const v = src.get(key)?.trim();
     if (v) out.set(key, v);
   }
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {
-      if (v) out.set(k, v);
+      if (v) out.set(k, String(v));
+      else out.delete(k);
     }
   }
   const qs = out.toString();

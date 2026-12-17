@@ -126,7 +126,7 @@ interface BookingContextType {
   
   // Actions
   fetchStores: () => Promise<void>;
-  fetchCourts: (storeId?: string, options?: { silent?: boolean }) => Promise<void>;
+  fetchCourts: (storeId?: string, options?: { silent?: boolean }) => Promise<Court[]>;
   fetchBookings: () => Promise<void>;
   setSelectedStore: (store: StoreSummary | null) => void;
   checkAvailability: (courtId: string, date: string, startTime: string, endTime: string) => Promise<any>;
@@ -213,29 +213,42 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   }, []);
 
+  const courtsFetchPromiseRef = useRef<Promise<Court[]> | null>(null);
+
   const fetchCourts = useCallback(async (storeId?: string, options?: { silent?: boolean }) => {
-    if (fetchingCourts.current) {
-      return;
-    }
     const sid = storeId ?? selectedStore?._id;
     const url = sid ? `/courts?store=${sid}` : '/courts';
 
-    try {
-      fetchingCourts.current = true;
-      if (!options?.silent) {
-        setLoading(true);
-      }
-      const response = await axios.get(url);
-      setCourts(response.data.courts || []);
-    } catch (error: any) {
-      console.error('獲取場地信息失敗:', error);
-      setError(error.response?.data?.message || '獲取場地信息失敗');
-    } finally {
-      if (!options?.silent) {
-        setLoading(false);
-      }
-      fetchingCourts.current = false;
+    // 同一輪請求共用 promise，避免 hydrate 同 effect 撞上時回空陣列
+    if (fetchingCourts.current && courtsFetchPromiseRef.current) {
+      return courtsFetchPromiseRef.current;
     }
+
+    const run = (async (): Promise<Court[]> => {
+      try {
+        fetchingCourts.current = true;
+        if (!options?.silent) {
+          setLoading(true);
+        }
+        const response = await axios.get(url);
+        const list: Court[] = response.data.courts || [];
+        setCourts(list);
+        return list;
+      } catch (error: any) {
+        console.error('獲取場地信息失敗:', error);
+        setError(error.response?.data?.message || '獲取場地信息失敗');
+        return [] as Court[];
+      } finally {
+        if (!options?.silent) {
+          setLoading(false);
+        }
+        fetchingCourts.current = false;
+        courtsFetchPromiseRef.current = null;
+      }
+    })();
+
+    courtsFetchPromiseRef.current = run;
+    return run;
   }, [selectedStore?._id]);
 
   const fetchBookings = useCallback(async () => {

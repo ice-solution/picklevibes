@@ -155,16 +155,36 @@ const Booking: React.FC = () => {
   );
 
   const goToSection = useCallback(
-    (section: BookingSection, pathOverride?: BookingPathParams) => {
+    (
+      section: BookingSection,
+      pathOverride?: BookingPathParams,
+      opts?: { courtId?: string | null }
+    ) => {
       const p = pathOverride ?? pathParams();
-      const search = pickBookingPrefillSearch(location.search);
+      let courtId: string | null | undefined = opts?.courtId;
+      if (courtId === undefined) {
+        courtId = selectedCourt?._id ? String(selectedCourt._id) : null;
+      }
+      // 未揀場地（只有店）時清走 courtId，避免沿用上一間場
+      if (!p.courtSlug) {
+        courtId = null;
+      }
+      const search = pickBookingPrefillSearch(location.search, { courtId });
       const url = buildBookingUrl(p, section, { deepLink: isDeepLinkRoute, search });
       const current = `${location.pathname}${location.search}${location.hash}`;
       if (current !== url) {
         navigate(url, { replace: true });
       }
     },
-    [isDeepLinkRoute, location.pathname, location.search, location.hash, navigate, pathParams]
+    [
+      isDeepLinkRoute,
+      location.pathname,
+      location.search,
+      location.hash,
+      navigate,
+      pathParams,
+      selectedCourt?._id,
+    ]
   );
 
   // hash / 路徑變更時才自動捲動一次（避免 loading 等狀態更新時反覆跳動）
@@ -234,6 +254,8 @@ const Booking: React.FC = () => {
     const key = `${routeParams.storeSlug || ''}|${routeParams.courtSlug || ''}|${routeParams.date || ''}|${courtIdFromSearch}`;
     if (key === hydratedKey.current) return;
 
+    const courtIdMatches =
+      !courtIdFromSearch || String(selectedCourt?._id || '') === courtIdFromSearch;
     const courtSlugMatches =
       !routeParams.courtSlug ||
       selectedCourt?.slug === routeParams.courtSlug ||
@@ -243,7 +265,8 @@ const Booking: React.FC = () => {
     const alreadySynced =
       hydratedKey.current !== '' &&
       (!routeParams.storeSlug || selectedStore?.slug === routeParams.storeSlug) &&
-      courtSlugMatches &&
+      courtIdMatches &&
+      (courtIdFromSearch ? true : courtSlugMatches) &&
       (!routeParams.date || selectedDate === routeParams.date);
 
     if (alreadySynced) {
@@ -265,23 +288,40 @@ const Booking: React.FC = () => {
       setHydrating(true);
       prefillTimeAppliedRef.current = false;
       try {
+        // 1) 店 slug → 店 + 該店場地列表（含 courtId）
         const storeRes = await axios.get(`/stores/by-slug/${routeParams.storeSlug}`);
         const store = storeRes.data.store;
         setSelectedStore(store);
-        await fetchCourts(store._id, { silent: isPresetBooking });
+        const courtsList = await fetchCourts(store._id, { silent: isPresetBooking });
 
-        const courtIdParam = new URLSearchParams(location.search).get('courtId')?.trim();
+        const courtIdParam = new URLSearchParams(location.search).get('courtId')?.trim() || '';
         let resolvedCourt: typeof selectedCourt = null;
 
-        if (routeParams.courtSlug) {
-          const courtRes = await axios.get(
-            `/courts?storeSlug=${routeParams.storeSlug}&courtSlug=${routeParams.courtSlug}`
-          );
-          resolvedCourt = courtRes.data.court;
-          setSelectedCourt(resolvedCourt);
-        } else if (courtIdParam) {
-          const courtRes = await axios.get(`/courts/${courtIdParam}`);
-          resolvedCourt = courtRes.data.court;
+        // 2) 優先用 courtId 對場（availability / booking 都靠 id）
+        if (courtIdParam) {
+          resolvedCourt =
+            courtsList.find((c) => String(c._id) === courtIdParam) || null;
+          if (!resolvedCourt) {
+            const courtRes = await axios.get(`/courts/${courtIdParam}`);
+            resolvedCourt = courtRes.data.court;
+          }
+        } else if (routeParams.courtSlug) {
+          // 舊連結 fallback：slug → 列表對場，再打 API
+          resolvedCourt =
+            courtsList.find(
+              (c) =>
+                c.slug === routeParams.courtSlug ||
+                suggestCourtSlug(c.type, c.number) === routeParams.courtSlug
+            ) || null;
+          if (!resolvedCourt) {
+            const courtRes = await axios.get(
+              `/courts?storeSlug=${routeParams.storeSlug}&courtSlug=${routeParams.courtSlug}`
+            );
+            resolvedCourt = courtRes.data.court;
+          }
+        }
+
+        if (resolvedCourt) {
           setSelectedCourt(resolvedCourt);
         }
 
@@ -291,6 +331,9 @@ const Booking: React.FC = () => {
 
         const courtSlugInPath =
           routeParams.courtSlug || (resolvedCourt ? courtSlugForUrl(resolvedCourt) : undefined);
+        const resolvedCourtId = resolvedCourt?._id
+          ? String(resolvedCourt._id)
+          : courtIdParam || null;
 
         const { startTime: prefillStart, duration: prefillDuration } =
           parseBookingSearchPrefill(location.search);
@@ -314,7 +357,7 @@ const Booking: React.FC = () => {
           date: routeParams.date,
         };
         const search = pickBookingPrefillSearch(location.search, {
-          courtId: courtIdParam || undefined,
+          courtId: resolvedCourtId,
         });
         const url = buildBookingUrl(p, targetSection, { deepLink: isDeepLinkRoute, search });
         const currentUrl = `${location.pathname}${location.search}${location.hash}`;
@@ -404,7 +447,7 @@ const Booking: React.FC = () => {
   const handleSelectStore = (store: StoreSummary) => {
     setSelectedStore(store);
     fetchCourts(store._id);
-    goToSection('court', { storeSlug: store.slug });
+    goToSection('court', { storeSlug: store.slug }, { courtId: null });
   };
 
   const handleSelectCourt = (court: NonNullable<typeof selectedCourt>) => {
@@ -413,10 +456,14 @@ const Booking: React.FC = () => {
     setSelectedTimeSlot(null);
     setAvailability(null);
     if (selectedStore?.slug) {
-      goToSection('date', {
-        storeSlug: selectedStore.slug,
-        courtSlug: courtSlugForUrl(court),
-      });
+      goToSection(
+        'date',
+        {
+          storeSlug: selectedStore.slug,
+          courtSlug: courtSlugForUrl(court),
+        },
+        { courtId: String(court._id) }
+      );
     }
   };
 

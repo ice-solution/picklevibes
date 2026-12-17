@@ -211,7 +211,7 @@ async function checkCourtSlotLocal(court, store, { date, startTime, duration }, 
   const basePrice = court.getPriceForTime(startTime, bookingDate);
   const totalPrice = Math.round((basePrice * duration) / 60);
   const slug = courtSlug || court.slug;
-  const urls = buildBookingUrls(store.slug, slug, date);
+  const urls = buildBookingUrls(store.slug, slug, date, court._id);
 
   return {
     available: true,
@@ -228,9 +228,9 @@ async function checkCourtSlotLocal(court, store, { date, startTime, duration }, 
   };
 }
 
-function buildCheckFromRemoteAvailability(availability, { date, startTime, durationNum, storeSlug, courtSlug }) {
+function buildCheckFromRemoteAvailability(availability, { date, startTime, durationNum, storeSlug, courtSlug, courtId }) {
   const endTime = addMinutesToTime(startTime, durationNum);
-  const urls = buildBookingUrls(storeSlug, courtSlug, date);
+  const urls = buildBookingUrls(storeSlug, courtSlug, date, courtId);
 
   if (!availability?.available) {
     return {
@@ -360,6 +360,7 @@ async function searchViaPickleVibesApi({
             durationNum,
             storeSlug: store.slug,
             courtSlug: effectiveSlug,
+            courtId,
           });
           rows.push(
             buildSearchResult(store, court, effectiveSlug, check, {
@@ -812,10 +813,13 @@ async function searchNearbySoonAvailability({
       const sid = String(group.store?.id || '');
       if (!sid) continue;
       const cheapestCourt = (group.courts || [])[0];
+      const nearbyCourtId = cheapestCourt?.court?.id;
       const bookingUrl =
         cheapestCourt?.bookingUrl ||
         (cheapestCourt
-          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${date}?startTime=${startTime}&duration=${durationNum}`
+          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${date}?startTime=${startTime}&duration=${durationNum}${
+              nearbyCourtId ? `&courtId=${encodeURIComponent(String(nearbyCourtId))}` : ''
+            }`
           : null);
       if (!storeMap.has(sid)) {
         storeMap.set(sid, {
