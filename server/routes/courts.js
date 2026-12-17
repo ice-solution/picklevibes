@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const { body, validationResult, query } = require('express-validator');
 const path = require('path');
@@ -139,10 +140,13 @@ router.get('/', optionalAuth, async (req, res) => {
       return res.json({ court, store });
     }
 
-    // 連鎖店：公開列表改由 PickleVibes API（用 slug）
-    if (storeId && String(storeId).trim() !== '' && all !== 'true') {
+    // 按店篩選：slug／ObjectId → 本地 Store；連鎖店公開列表改打 PickleVibes
+    if (storeId && String(storeId).trim() !== '') {
       const localStore = await findLocalStoreByRef(storeId);
-      if (localStore && shouldProxyChainStore(localStore)) {
+      if (!localStore) {
+        return res.status(404).json({ message: '店鋪不存在' });
+      }
+      if (shouldProxyChainStore(localStore) && all !== 'true') {
         try {
           const remoteCourts = await listRemoteCourtsForLocalStore(localStore, { type });
           let result = remoteCourts;
@@ -157,10 +161,7 @@ router.get('/', optionalAuth, async (req, res) => {
           });
         }
       }
-    }
-
-    if (storeId && String(storeId).trim() !== '') {
-      query.store = String(storeId).trim();
+      query.store = localStore._id;
     }
     
     const courts = await Court.find(query)

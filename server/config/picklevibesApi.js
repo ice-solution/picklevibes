@@ -39,15 +39,18 @@ function buildLoopbackBaseUrl() {
   return normalizeBaseUrl(`http://127.0.0.1:${autoPort}/api`);
 }
 
+/**
+ * 只喺「同機 UAT」先強制 loopback。
+ * 唔好單憑 PICKLEVIBES_API_BASE_URL 係 *.picklevibes.hk 就改 127.0.0.1 —
+ * PickCourt production 會因而打唔到遠端 → Cloudflare 502。
+ */
 function shouldForceUatLoopback() {
   if (isTruthyEnv(process.env.PICKLEVIBES_DISABLE_INTERNAL_AUTO)) return false;
   const nodeEnv = String(process.env.NODE_ENV || '').toLowerCase();
-  const publicBase = normalizeBaseUrl(process.env.PICKLEVIBES_API_BASE_URL);
   return (
     nodeEnv === 'uat' ||
     nodeEnv === 'pickcourtuat' ||
-    String(process.env.PORT || '') === '5111' ||
-    isHostedPickleVibesUrl(publicBase)
+    String(process.env.PORT || '') === '5111'
   );
 }
 
@@ -56,8 +59,19 @@ function resolvePickleVibesBaseUrl() {
   const internal = normalizeBaseUrl(process.env.PICKLEVIBES_API_INTERNAL_URL);
   const forceLoopback = shouldForceUatLoopback();
 
-  // INTERNAL 若誤設成公網 https://*.picklevibes.hk，一樣會 Cloudflare hairpin → 502
+  // 明確 INTERNAL（非公網 hairpin）優先；production 若誤設 127.0.0.1 請清 INTERNAL 或設 DISABLE
   if (internal && !isHostedPickleVibesUrl(internal)) {
+    // production／正式環境：除非明確允許，否則唔用 loopback（避免伺服器冇 PV → 502）
+    const isLoopback = /127\.0\.0\.1|localhost/i.test(internal);
+    const allowLoopback =
+      forceLoopback || isTruthyEnv(process.env.PICKLEVIBES_ALLOW_INTERNAL_LOOPBACK);
+    if (isLoopback && !allowLoopback && publicBase) {
+      return {
+        baseUrl: publicBase,
+        usingInternalUrl: false,
+        source: 'PICKLEVIBES_API_BASE_URL(skip-loopback-internal)',
+      };
+    }
     return {
       baseUrl: internal,
       usingInternalUrl: true,

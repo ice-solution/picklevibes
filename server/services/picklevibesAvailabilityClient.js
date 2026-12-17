@@ -87,12 +87,53 @@ async function picklevibesRequest(path, { query, method = 'GET', headers = {}, u
   }
 }
 
+/** slug → PV ObjectId 快取（跨 DB 兩邊 store _id 唔同，必須用 slug 對） */
+let storeSlugIdCache = null;
+let storeSlugIdCacheAt = 0;
+const STORE_CACHE_TTL_MS = 60_000;
+
+function looksLikeObjectId(value) {
+  return /^[a-fA-F0-9]{24}$/.test(String(value || '').trim());
+}
+
+/**
+ * PickleVibes production `/courts?store=` 目前只接受 ObjectId（slug 會 CastError 500）。
+ * 用 /stores 列表把 slug resolve 成 PV 嘅 store _id。
+ */
+async function resolvePickleVibesStoreId(storeRef) {
+  const raw = String(storeRef || '').trim();
+  if (!raw) {
+    throw new PickleVibesApiError('缺少店鋪識別');
+  }
+  if (looksLikeObjectId(raw)) return raw;
+
+  const slug = raw.toLowerCase();
+  const now = Date.now();
+  if (!storeSlugIdCache || now - storeSlugIdCacheAt > STORE_CACHE_TTL_MS) {
+    const payload = await picklevibesRequest('/stores');
+    const stores = Array.isArray(payload?.stores) ? payload.stores : [];
+    storeSlugIdCache = new Map(
+      stores
+        .filter((s) => s && s.slug && (s._id || s.id))
+        .map((s) => [String(s.slug).toLowerCase(), String(s._id || s.id)])
+    );
+    storeSlugIdCacheAt = now;
+  }
+
+  const id = storeSlugIdCache.get(slug);
+  if (!id) {
+    throw new PickleVibesApiError(`PickleVibes 找不到店鋪 slug=${slug}`, { status: 404 });
+  }
+  return id;
+}
+
 /**
  * GET /api/courts?store=
  */
-async function fetchCourtsForStore(storeId) {
+async function fetchCourtsForStore(storeRef) {
+  const storeId = await resolvePickleVibesStoreId(storeRef);
   const payload = await picklevibesRequest('/courts', {
-    query: { store: String(storeId) },
+    query: { store: storeId },
   });
   const courts = Array.isArray(payload?.courts) ? payload.courts : [];
   return courts.filter((court) => court && court.isActive !== false && court.type !== 'full_venue');
@@ -110,9 +151,10 @@ async function fetchCourtAvailability(courtId, { date, startTime, endTime }) {
 /**
  * GET /api/bot/availability — 單店一次查全部 court
  */
-async function fetchStoreBotAvailability(storeId, { date, startTime, endTime, courtType }) {
+async function fetchStoreBotAvailability(storeRef, { date, startTime, endTime, courtType }) {
+  const storeId = await resolvePickleVibesStoreId(storeRef);
   const query = {
-    store: String(storeId),
+    store: storeId,
     date,
     startTime,
     endTime,
@@ -243,6 +285,7 @@ function normalizePublicAvailability(payload) {
 module.exports = {
   PickleVibesApiError,
   picklevibesRequest,
+  resolvePickleVibesStoreId,
   fetchCourtsForStore,
   fetchCourtAvailability,
   fetchStoreBotAvailability,
