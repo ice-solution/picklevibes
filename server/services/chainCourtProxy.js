@@ -9,6 +9,11 @@ const {
   fetchCourtsForStore,
   fetchCourtAvailability,
 } = require('./picklevibesAvailabilityClient');
+const {
+  typeCountsForCourts,
+  effectiveCourtSlug,
+  findCourtInListBySlug,
+} = require('../utils/courtSlug');
 
 function shouldProxyChainStore(store) {
   return Boolean(store?.isChainStore) && isPickleVibesRemoteEnabled();
@@ -54,13 +59,34 @@ async function findLocalStoreByRef(storeRef) {
   );
 }
 
+/**
+ * PV 舊場可能冇 slug：用 type 推算（competition→match-court），只影響 PickCourt URL／matching，
+ * 唔改 PickleVibes DB。
+ */
+function withEffectiveSlugs(courts) {
+  const typeCounts = typeCountsForCourts(courts);
+  return courts.map((c) => {
+    const computed = effectiveCourtSlug(c, typeCounts);
+    const hasSlug = c.slug && String(c.slug).trim();
+    return {
+      ...c,
+      slug: hasSlug ? String(c.slug).trim().toLowerCase() : computed,
+      effectiveSlug: computed,
+    };
+  });
+}
+
+function findRemoteCourtBySlug(remoteCourts, courtSlug) {
+  return findCourtInListBySlug(remoteCourts, courtSlug);
+}
+
 async function listRemoteCourtsForLocalStore(localStore, { type } = {}) {
   const storeRef = String(localStore.slug || localStore._id || '').trim();
   let courts = await fetchCourtsForStore(storeRef);
   if (type) {
     courts = courts.filter((c) => c.type === type);
   }
-  return courts.map((c) => attachLocalStoreToRemoteCourt(c, localStore));
+  return withEffectiveSlugs(courts).map((c) => attachLocalStoreToRemoteCourt(c, localStore));
 }
 
 async function fetchRemoteCourtById(courtId) {
@@ -180,6 +206,8 @@ module.exports = {
   shouldProxyChainStore,
   findLocalStoreByRef,
   listRemoteCourtsForLocalStore,
+  findRemoteCourtBySlug,
+  withEffectiveSlugs,
   attachLocalStoreToRemoteCourt,
   fetchRemoteCourtById,
   fetchCourtAvailability,

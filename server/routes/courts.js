@@ -24,6 +24,7 @@ const {
   shouldProxyChainStore,
   findLocalStoreByRef,
   listRemoteCourtsForLocalStore,
+  findRemoteCourtBySlug,
   attachLocalStoreToRemoteCourt,
   fetchCourtAvailability,
   proxyRemoteAvailabilityBatch,
@@ -96,14 +97,8 @@ router.get('/', optionalAuth, async (req, res) => {
       if (shouldProxyChainStore(store) && all !== 'true') {
         try {
           const remoteCourts = await listRemoteCourtsForLocalStore(store);
-          const matched =
-            remoteCourts.find(
-              (c) => String(c.slug || '').toLowerCase() === String(courtSlug).trim().toLowerCase()
-            ) ||
-            remoteCourts.find(
-              (c) =>
-                String(c.name || '').toLowerCase().includes(String(courtSlug).trim().toLowerCase())
-            );
+          // PV 未設 slug 時用 type 推算（competition→match-court），唔改 PV production
+          const matched = findRemoteCourtBySlug(remoteCourts, courtSlug);
           if (!matched) {
             return res.status(404).json({ message: '場地不存在' });
           }
