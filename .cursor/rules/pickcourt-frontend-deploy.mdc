@@ -1,0 +1,41 @@
+---
+description: PickCourt production 前端 deploy — build 後 SSH 上傳，用戶自行 pull/pm2
+alwaysApply: true
+---
+
+# PickCourt 前端 deploy
+
+## 分工
+
+- **Agent（build 完之後）**：用 SSH 上傳本地 `client/build`。
+- **用戶自行**：server `git pull` + `pm2 restart` — **唔好**代做，除非用戶明確要求。
+
+## 路徑
+
+- Host：`pickle-server`（`deploy@…`）
+- **實際 production 目錄**：`/var/www/html/pickcourt/client/build`（注意有 `html/`）
+- Staging（deploy 可寫）：`/home/deploy/pickcourt-client-build/`
+
+目錄目前屬 `root`，`deploy` **無直接寫入**。流程：
+
+```bash
+# 1) Agent 上傳到 staging
+rsync -avz --delete ./client/build/ pickle-server:/home/deploy/pickcourt-client-build/
+
+# 2) 用戶（或有 sudo 時）放到位
+ssh pickle-server 'sudo rsync -avz --delete /home/deploy/pickcourt-client-build/ /var/www/html/pickcourt/client/build/'
+```
+
+一次過授權之後可直接 rsync 到 production：
+
+```bash
+sudo chown -R deploy:deploy /var/www/html/pickcourt/client/build
+```
+
+之後 Agent 可直接：
+
+```bash
+rsync -avz --delete ./client/build/ pickle-server:/var/www/html/pickcourt/client/build/
+```
+
+只上傳 frontend static；唔改 Apache／pm2／server git，除非用戶叫。

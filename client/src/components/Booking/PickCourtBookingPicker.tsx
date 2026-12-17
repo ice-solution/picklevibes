@@ -48,16 +48,16 @@ const PickCourtBookingPicker: React.FC<PickCourtBookingPickerProps> = ({
   onSelectTime,
   onAvailabilityChange,
 }) => {
-  if (loading && !store) {
-    return (
-      <div className="text-center py-12">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-pickcourt-gold mx-auto" />
-        <p className="mt-4 text-gray-600">載入場地資料…</p>
-      </div>
-    );
-  }
-
+  // hydrate 期間 store／court 可能仲未齊，唔好提早顯示「找不到」
   if (!store || !court) {
+    if (loading) {
+      return (
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-pickcourt-gold mx-auto" />
+          <p className="mt-4 text-gray-600">載入場地資料…</p>
+        </div>
+      );
+    }
     return (
       <div className="text-center py-12 text-gray-500">
         <p>找不到場地資料，請返回店鋪頁重新選擇。</p>

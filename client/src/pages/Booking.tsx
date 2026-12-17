@@ -85,7 +85,8 @@ const Booking: React.FC = () => {
     contactPhone: '',
   });
   const [routeError, setRouteError] = useState<string | null>(null);
-  const [hydrating, setHydrating] = useState(false);
+  // 深連結首幀就要當 loading，避免 hydrate 前閃「找不到場地」
+  const [hydrating, setHydrating] = useState(() => Boolean(routeParams?.storeSlug));
   const hydratedKey = useRef<string>('');
   const hydrateInFlightKey = useRef<string | null>(null);
   const lastAutoScrollKeyRef = useRef('');
@@ -556,7 +557,10 @@ const Booking: React.FC = () => {
 
   const showLoading = loading || hydrating;
   const showConfirm =
+    Boolean(selectedStore) &&
+    Boolean(selectedCourt) &&
     Boolean(selectedTimeSlot) &&
+    !hydrating &&
     (activeSection === 'confirm' || activeSection === 'details');
 
   return (
@@ -633,7 +637,7 @@ const Booking: React.FC = () => {
           </motion.div>
         )}
 
-        {showLoading && !selectedStore ? (
+        {showLoading && (!selectedStore || (isPresetBooking && !selectedCourt)) ? (
           <div className="text-center py-12">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto" />
             <p className="mt-4 text-gray-600">載入中...</p>
