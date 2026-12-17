@@ -70,8 +70,8 @@ function buildCancellationPolicyText(lines) {
 }
 
 /**
- * PickCourt：結帳全面停用 VIP 8 折。
- * 價錢改由店鋪自填正價／優惠價（冇填優惠＝收正價）。
+ * PickCourt 本地唔套 VIP／活動折扣。
+ * 連鎖店價錢以 PickleVibes API 回傳嘅 final（totalPrice／finalCost）為準。
  */
 function storeAppliesVipDiscount(_store) {
   return false;

@@ -279,8 +279,9 @@ export const BookingProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const checkAvailability = useCallback(async (courtId: string, date: string, startTime: string, endTime: string) => {
     try {
+      // 已登入時 Authorization → optionalAuth 帶 phone 打 PV bot，totalPrice = final
       const response = await axios.get(`/courts/${courtId}/availability`, {
-        params: { date, startTime, endTime }
+        params: { date, startTime, endTime },
       });
       return response.data;
     } catch (error: any) {

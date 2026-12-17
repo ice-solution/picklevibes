@@ -54,7 +54,6 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
   const location = useLocation();
   const enableVipDiscount = storeAppliesVipDiscount(selectedStore);
   const showVipPromo = enableVipDiscount && user?.membershipLevel !== 'vip';
-  const applyVipDiscount = enableVipDiscount && user?.membershipLevel === 'vip';
   const storePolicies = resolveStoreBookingPolicies(selectedStore?.bookingPolicies);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [specialRequests, setSpecialRequests] = useState('');
@@ -72,28 +71,38 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
     [maxPlayers]
   );
 
+  // 連鎖店：availability.pricing.totalPrice 已係 PV final；明細欄位由 API 帶嚟，本地唔重算活動
   const pricing = useMemo(() => {
-    const listPrice =
-      (availability?.pricing?.totalPrice || 0) + (includeSoloCourt ? 100 : 0);
-    let discounted = listPrice;
-    const vipSaved = applyVipDiscount ? Math.round(listPrice * 0.2) : 0;
-    if (applyVipDiscount) discounted = Math.round(listPrice * 0.8);
+    const p = availability?.pricing || {};
+    const courtFinal =
+      Number(p.finalCost ?? p.totalPrice) || 0;
+    const courtList =
+      Number(p.listPrice) ||
+      (Number(p.vipDiscount) || Number(p.extraOff)
+        ? courtFinal + (Number(p.vipDiscount) || 0) + (Number(p.extraOff) || 0)
+        : courtFinal);
+    const soloFee = includeSoloCourt ? 100 : 0;
+    const listPrice = courtList + soloFee;
+    let discounted = courtFinal + soloFee;
     if (redeemData) discounted = Math.max(0, discounted - redeemData.discountAmount);
     const feePct = Number(selectedStore?.platformFeePercent) || 0;
     const platformFee =
       feePct > 0 && discounted > 0 ? Math.round((discounted * feePct) / 100) : 0;
     return {
       listPrice,
+      courtListPrice: courtList,
+      courtFinal,
       discounted,
-      vipSaved,
+      vipSaved: Number(p.vipDiscount) || 0,
+      extraOff: Number(p.extraOff) || 0,
+      discountLabel: p.discountLabel || '',
       feePct,
       platformFee,
       grandTotal: discounted + platformFee,
     };
   }, [
-    availability?.pricing?.totalPrice,
+    availability?.pricing,
     includeSoloCourt,
-    applyVipDiscount,
     redeemData,
     selectedStore?.platformFeePercent,
   ]);
@@ -354,19 +363,34 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
             </summary>
             <div className="mt-3 space-y-1.5 text-sm text-gray-600">
               <div className="flex justify-between">
-                <span>場租原價</span>
-                <span className="tabular-nums line-through text-gray-400">
-                  {pricing.listPrice}
-                </span>
+                <span>場地費用</span>
+                <span className="tabular-nums">{pricing.courtListPrice}</span>
               </div>
-              <div className="flex justify-between">
-                <span>優惠價</span>
-                <span className="tabular-nums">{pricing.discounted}</span>
-              </div>
-              {applyVipDiscount && (
+              {pricing.vipSaved > 0 && (
                 <div className="flex justify-between text-emerald-700">
-                  <span>VIP 已減</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                      VIP
+                    </span>
+                    {(pricing.discountLabel || '會員折扣').split('，')[0]}
+                  </span>
                   <span className="tabular-nums">−{pricing.vipSaved}</span>
+                </div>
+              )}
+              {pricing.extraOff > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>
+                    {(pricing.discountLabel || '').includes('半價')
+                      ? '租用2小時半價優惠'
+                      : '限時優惠'}
+                  </span>
+                  <span className="tabular-nums">−{pricing.extraOff}</span>
+                </div>
+              )}
+              {includeSoloCourt && (
+                <div className="flex justify-between">
+                  <span>單人場加購</span>
+                  <span className="tabular-nums">100</span>
                 </div>
               )}
               {redeemData && (

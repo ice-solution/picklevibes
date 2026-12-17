@@ -141,17 +141,24 @@ async function fetchCourtsForStore(storeRef) {
 
 /**
  * GET /api/courts/:id/availability
+ * 傳 phone → PV（main）回 finalCost／totalPrice（會員最終價）
  */
-async function fetchCourtAvailability(courtId, { date, startTime, endTime }) {
+async function fetchCourtAvailability(courtId, { date, startTime, endTime, phone }) {
   return picklevibesRequest(`/courts/${courtId}/availability`, {
-    query: { date, startTime, endTime },
+    query: {
+      date,
+      startTime,
+      endTime,
+      ...(phone ? { phone: String(phone).trim() } : {}),
+    },
   });
 }
 
 /**
  * GET /api/bot/availability — 單店一次查全部 court
+ * 傳 phone → pricing.totalPrice／finalCost 已係會員最終價（VIP／活動由 PV 計）
  */
-async function fetchStoreBotAvailability(storeRef, { date, startTime, endTime, courtType }) {
+async function fetchStoreBotAvailability(storeRef, { date, startTime, endTime, courtType, phone }) {
   const storeId = await resolvePickleVibesStoreId(storeRef);
   const query = {
     store: storeId,
@@ -160,6 +167,7 @@ async function fetchStoreBotAvailability(storeRef, { date, startTime, endTime, c
     endTime,
   };
   if (courtType) query.courtType = courtType;
+  if (phone) query.phone = String(phone).trim();
 
   const payload = await picklevibesRequest('/bot/availability', {
     query,
@@ -171,6 +179,74 @@ async function fetchStoreBotAvailability(storeRef, { date, startTime, endTime, c
   }
 
   return payload?.data || payload;
+}
+
+/**
+ * 單場：優先公開 availability+phone 攞 final（唔依賴 bot key）；
+ * bot 可選作加速／對齊，失敗唔影響。
+ */
+async function fetchCourtAvailabilityPreferFinal(
+  courtId,
+  { date, startTime, endTime, phone, storeRef }
+) {
+  const phoneTrim = phone ? String(phone).trim() : '';
+
+  // 1) 公開 API + phone（main 已支援 final）— PickCourt 主路徑
+  try {
+    const payload = await fetchCourtAvailability(courtId, {
+      date,
+      startTime,
+      endTime,
+      phone: phoneTrim || undefined,
+    });
+    const normalized = normalizePublicAvailability(payload);
+    if (normalized.pricing || normalized.available === false) {
+      return {
+        available: normalized.available,
+        reason: normalized.reason,
+        pricing: normalized.pricing,
+      };
+    }
+  } catch (error) {
+    console.warn(
+      `[picklevibesAvailability] 公開 availability 失敗 court=${courtId}:`,
+      error.message || error
+    );
+  }
+
+  // 2) Fallback bot+phone（舊環境／公開 API 未 deploy）
+  if (phoneTrim && storeRef) {
+    try {
+      const botData = await fetchStoreBotAvailability(storeRef, {
+        date,
+        startTime,
+        endTime,
+        phone: phoneTrim,
+      });
+      const rows = [
+        ...(botData.availableCourts || []),
+        ...(botData.unavailableCourts || []),
+      ];
+      const row = rows.find(
+        (r) => String(r.courtId || r._id || '') === String(courtId)
+      );
+      if (row) {
+        const normalized = normalizeAvailabilityRow(row);
+        return {
+          available: normalized.available,
+          reason: normalized.reason,
+          pricing: normalized.pricing,
+        };
+      }
+    } catch (error) {
+      console.warn(
+        `[picklevibesAvailability] bot+phone 失敗 court=${courtId}:`,
+        error.message || error
+      );
+    }
+  }
+
+  throw new PickleVibesApiError('無法取得場地空缺／價錢');
 }
 
 async function mapWithConcurrency(items, limit, mapper) {
@@ -211,21 +287,29 @@ async function fetchStoreAvailabilityMap(store, { date, startTime, endTime, cour
   const availabilityByCourtId = new Map();
 
   if (config.botEnabled) {
-    const botData = await fetchStoreBotAvailability(storeRef, {
-      date,
-      startTime,
-      endTime,
-    });
-    const rows = [
-      ...(botData.availableCourts || []),
-      ...(botData.unavailableCourts || []),
-    ];
-    for (const row of rows) {
-      const courtId = String(row.courtId || row._id || '');
-      if (!courtId) continue;
-      availabilityByCourtId.set(courtId, normalizeAvailabilityRow(row));
+    try {
+      const botData = await fetchStoreBotAvailability(storeRef, {
+        date,
+        startTime,
+        endTime,
+      });
+      const rows = [
+        ...(botData.availableCourts || []),
+        ...(botData.unavailableCourts || []),
+      ];
+      for (const row of rows) {
+        const courtId = String(row.courtId || row._id || '');
+        if (!courtId) continue;
+        availabilityByCourtId.set(courtId, normalizeAvailabilityRow(row));
+      }
+      return { courts: filteredCourts, availabilityByCourtId };
+    } catch (error) {
+      // Bot key 錯／暫斷：改打公開 availability，唔好跌去本地 DB（價錢／紅日會同 PV 唔一致）
+      console.warn(
+        `[picklevibesAvailability] bot 失敗，fallback 公開 API store=${storeRef}:`,
+        error.message || error
+      );
     }
-    return { courts: filteredCourts, availabilityByCourtId };
   }
 
   const rows = await mapWithConcurrency(filteredCourts, config.maxConcurrentCourts, async (court) => {
@@ -247,17 +331,40 @@ function filterCourtsByType(courts, courtTypeFilter) {
   return courts.filter((court) => allowed.has(court.type));
 }
 
+/** PickCourt 一律用 final；有 listPrice 就保留做明細 */
+function normalizePricingPayload(pricing) {
+  if (!pricing) return null;
+  const listPrice = Number(pricing.listPrice);
+  const finalCost = Number(pricing.finalCost);
+  const totalPrice = Number(pricing.totalPrice);
+  const final = Number.isFinite(finalCost)
+    ? finalCost
+    : Number.isFinite(totalPrice)
+      ? totalPrice
+      : 0;
+  return {
+    basePrice: pricing.basePrice,
+    listPrice: Number.isFinite(listPrice) ? listPrice : undefined,
+    finalCost: Number.isFinite(finalCost) ? finalCost : undefined,
+    // 對外 totalPrice = 最終應付（PickCourt 唔再本地重算活動）
+    totalPrice: final,
+    vipRatePrice: pricing.vipRatePrice,
+    vipDiscount: pricing.vipDiscount,
+    extraOff: pricing.extraOff,
+    memberMatched: pricing.memberMatched,
+    hasMemberDiscount: pricing.hasMemberDiscount,
+    discountLabel: pricing.discountLabel,
+    duration: pricing.duration,
+    isPeakHour: pricing.isPeakHour,
+    slotName: pricing.slotName,
+  };
+}
+
 function normalizeAvailabilityRow(row) {
   return {
     available: Boolean(row.available),
     reason: row.reason || null,
-    pricing: row.pricing
-      ? {
-          basePrice: row.pricing.basePrice,
-          totalPrice: row.pricing.totalPrice,
-          slotName: row.pricing.slotName,
-        }
-      : null,
+    pricing: normalizePricingPayload(row.pricing),
   };
 }
 
@@ -272,13 +379,7 @@ function normalizePublicAvailability(payload) {
   return {
     available: true,
     reason: null,
-    pricing: payload.pricing
-      ? {
-          basePrice: payload.pricing.basePrice,
-          totalPrice: payload.pricing.totalPrice,
-          slotName: payload.pricing.slotName,
-        }
-      : null,
+    pricing: normalizePricingPayload(payload.pricing),
   };
 }
 
@@ -288,6 +389,7 @@ module.exports = {
   resolvePickleVibesStoreId,
   fetchCourtsForStore,
   fetchCourtAvailability,
+  fetchCourtAvailabilityPreferFinal,
   fetchStoreBotAvailability,
   fetchStoreAvailabilityMap,
   mapWithConcurrency,

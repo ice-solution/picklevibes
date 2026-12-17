@@ -211,6 +211,8 @@ module.exports = {
   attachLocalStoreToRemoteCourt,
   fetchRemoteCourtById,
   fetchCourtAvailability,
+  fetchCourtAvailabilityPreferFinal: require('./picklevibesAvailabilityClient')
+    .fetchCourtAvailabilityPreferFinal,
   proxyRemoteAvailabilityBatch,
   tryResolveRemoteCourtForProxy,
   ensureLocalCourtStubFromRemote,

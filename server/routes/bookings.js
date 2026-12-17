@@ -187,7 +187,6 @@ router.post('/', [
         findLocalStoreByRef,
         tryResolveRemoteCourtForProxy,
         ensureLocalCourtStubFromRemote,
-        fetchCourtAvailability,
         PickleVibesApiError,
       } = require('../services/chainCourtProxy');
       const {
@@ -258,14 +257,19 @@ router.post('/', [
       let availability;
       try {
         console.log('🔍 預約步驟: fetchRemoteAvailability');
-        availability = await fetchCourtAvailability(court, {
+        const { fetchCourtAvailabilityPreferFinal } = require('../services/picklevibesAvailabilityClient');
+        availability = await fetchCourtAvailabilityPreferFinal(court, {
           date,
           startTime,
           endTime: endTimeForApi,
+          phone,
+          storeRef: localStore.slug,
         });
         console.log('🔍 預約步驟: remoteAvailability', {
           available: availability?.available,
           totalPrice: availability?.pricing?.totalPrice,
+          finalCost: availability?.pricing?.finalCost,
+          listPrice: availability?.pricing?.listPrice,
         });
       } catch (error) {
         console.error('查詢遠端時段失敗:', error.message);
@@ -286,9 +290,12 @@ router.post('/', [
         return res.status(400).json({ message: '此店鋪未開放單人場加購' });
       }
 
-      let pointsToDeduct = Math.round(Number(availability.pricing?.totalPrice) || 0);
+      // 連鎖店：PickleVibes 回傳嘅 totalPrice／finalCost 已係最終應付（含 VIP／活動）
+      const pricing = availability.pricing || {};
+      let pointsToDeduct = Math.round(
+        Number(pricing.finalCost ?? pricing.totalPrice) || 0
+      );
       if (includeSoloCourt) pointsToDeduct += 100;
-      if (isVip) pointsToDeduct = Math.round(pointsToDeduct * 0.8);
 
       if (pointsToDeduct <= 0) {
         return res.status(400).json({ message: '無法計算預約積分，請稍後再試' });
@@ -730,14 +737,11 @@ router.post('/', [
     // 計算價格
     tempBooking.calculatePrice(courtDoc, isMember);
     
-    // 計算實際需要扣除的積分（僅店鋪開啟 VIP 折扣時套用 8 折）
+    // PickCourt 本地店：唔套 PV 活動；僅當店鋪開關 VIP 時 8 折
     let pointsToDeduct = Math.round(tempBooking.pricing.totalPrice);
-    
-    // 如果包含單人場租用，添加100積分
     if (includeSoloCourt) {
       pointsToDeduct += 100;
     }
-    
     if (isVip) {
       pointsToDeduct = Math.round(pointsToDeduct * 0.8);
     }

@@ -120,6 +120,7 @@ function estimatePricingFromCourtDoc(pricing, startTime, endTime, { isWeekend = 
       if (holiday) return effectiveSlotPrice(holiday);
     }
     for (const slot of slots) {
+      if (slot.name === '紅日') continue;
       if (isStartTimeInPricingSlot(hm, slot)) return effectiveSlotPrice(slot);
     }
     return 0;
@@ -146,7 +147,7 @@ function estimatePricingFromCourtDoc(pricing, startTime, endTime, { isWeekend = 
           if (holiday) slotName = '紅日';
         }
         if (slotName === '標準時段') {
-          const hit = slots.find((s) => isStartTimeInPricingSlot(hm, s));
+          const hit = slots.find((s) => s.name !== '紅日' && isStartTimeInPricingSlot(hm, s));
           if (hit?.name) slotName = hit.name;
         }
       }

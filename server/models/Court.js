@@ -277,7 +277,9 @@ courtSchema.methods.getPriceForTime = function(startTime, date = null) {
   }
 
   // 找到匹配的時段（含跨日貓頭鷹 23:00–07:00）
+  // 「紅日」只喺週末／假期用；平日唔好誤中闊時間嘅紅日格（例如缺繁忙時 08–23 紅日）
   for (const timeSlot of this.pricing.timeSlots) {
+    if (timeSlot.name === '紅日') continue;
     if (isStartTimeInPricingSlot(startTime, timeSlot)) {
       return effectiveSlotPrice(timeSlot);
     }
@@ -304,6 +306,7 @@ courtSchema.methods.getTimeSlotName = function(startTime, date = null) {
   }
 
   for (const timeSlot of this.pricing.timeSlots) {
+    if (timeSlot.name === '紅日') continue;
     if (isStartTimeInPricingSlot(startTime, timeSlot)) {
       return timeSlot.name;
     }

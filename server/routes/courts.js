@@ -27,6 +27,7 @@ const {
   findRemoteCourtBySlug,
   attachLocalStoreToRemoteCourt,
   fetchCourtAvailability,
+  fetchCourtAvailabilityPreferFinal,
   proxyRemoteAvailabilityBatch,
   tryResolveRemoteCourtForProxy,
   PickleVibesApiError,
@@ -395,7 +396,7 @@ router.post('/:id/availability/batch', batchLimiter, async (req, res) => {
 // @route   GET /api/courts/:id/availability
 // @desc    檢查場地可用性
 // @access  Public
-router.get('/:id/availability', [
+router.get('/:id/availability', optionalAuth, [
   query('date').isISO8601().withMessage('請提供有效的日期格式'),
   query('startTime').matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/).withMessage('請提供有效的開始時間'),
   query('endTime').matches(/^([0-1]?[0-9]|2[0-4]):[0-5][0-9]$/).withMessage('請提供有效的結束時間')
@@ -410,11 +411,28 @@ router.get('/:id/availability', [
     }
 
     const { date, startTime, endTime } = req.query;
-    const court = await Court.findById(req.params.id);
-    
-    if (!court) {
+    const memberPhone =
+      (req.user && (req.user.phone || req.user.whatsappPhone)) ||
+      String(req.query.phone || '').trim() ||
+      '';
+    const court = await Court.findById(req.params.id).populate(
+      'store',
+      'name slug isActive isChainStore'
+    );
+
+    // 連鎖店／遠端 id：跟 PickleVibes final price（傳 phone 先有會員活動價）
+    const chainStore =
+      court?.store && shouldProxyChainStore(court.store) ? court.store : null;
+    if (!court || chainStore) {
       try {
-        const remote = await fetchCourtAvailability(req.params.id, { date, startTime, endTime });
+        const storeRef = chainStore?.slug || undefined;
+        const remote = await fetchCourtAvailabilityPreferFinal(req.params.id, {
+          date,
+          startTime,
+          endTime,
+          phone: memberPhone || undefined,
+          storeRef,
+        });
         return res.json(remote);
       } catch (error) {
         if (error instanceof PickleVibesApiError) {
