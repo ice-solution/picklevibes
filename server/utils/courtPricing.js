@@ -84,6 +84,80 @@ function getDefaultTimeSlotsForType(courtType) {
   ];
 }
 
+function parseHmToMinutes(hm) {
+  if (hm === '24:00') return 24 * 60;
+  const [h, m] = String(hm || '0:0').split(':').map(Number);
+  return h * 60 + (m || 0);
+}
+
+function isStartTimeInPricingSlot(startTime, slot) {
+  const st = slot?.startTime;
+  const et = slot?.endTime;
+  if (!startTime || st == null || et == null || st === et) return false;
+  if (st < et) return startTime >= st && startTime < et;
+  return startTime >= st || startTime < et;
+}
+
+/**
+ * 用 plain court.pricing 估時段價（遠端 PV court / 無 mongoose methods）
+ * 無匹配 timeSlots → null（唔亂用 0 當有價）
+ */
+function estimatePricingFromCourtDoc(pricing, startTime, endTime, { isWeekend = false } = {}) {
+  if (!pricing || !startTime) return null;
+
+  const slots = Array.isArray(pricing.timeSlots) ? pricing.timeSlots : [];
+  const priceAt = (hm) => {
+    if (slots.length === 0) {
+      const hour = parseInt(String(hm).split(':')[0], 10);
+      const peak = Number(pricing.peakHour) || 0;
+      const off = Number(pricing.offPeak) || 0;
+      if (!peak && !off) return 0;
+      const isPeak = isWeekend || (hour >= 18 && hour < 23);
+      return isPeak ? peak || off : off || peak;
+    }
+    if (isWeekend) {
+      const holiday = slots.find((s) => s.name === '紅日');
+      if (holiday) return effectiveSlotPrice(holiday);
+    }
+    for (const slot of slots) {
+      if (isStartTimeInPricingSlot(hm, slot)) return effectiveSlotPrice(slot);
+    }
+    return 0;
+  };
+
+  const startMinutes = parseHmToMinutes(startTime);
+  let endMinutes = parseHmToMinutes(endTime || startTime);
+  if (endMinutes <= startMinutes) endMinutes += 24 * 60;
+  const hourCount = Math.max(1, Math.round((endMinutes - startMinutes) / 60));
+  let total = 0;
+  let basePrice = 0;
+  let slotName = '標準時段';
+  for (let i = 0; i < hourCount; i += 1) {
+    const mins = startMinutes + i * 60;
+    const h = Math.floor((mins % (24 * 60)) / 60);
+    const m = mins % 60;
+    const hm = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const p = priceAt(hm);
+    if (i === 0) {
+      basePrice = p;
+      if (slots.length) {
+        if (isWeekend) {
+          const holiday = slots.find((s) => s.name === '紅日');
+          if (holiday) slotName = '紅日';
+        }
+        if (slotName === '標準時段') {
+          const hit = slots.find((s) => isStartTimeInPricingSlot(hm, s));
+          if (hit?.name) slotName = hit.name;
+        }
+      }
+    }
+    total += p;
+  }
+
+  if (!total || total <= 0) return null;
+  return { basePrice, totalPrice: total, slotName };
+}
+
 module.exports = {
   TIME_RE,
   SLOT_NAME_OPTIONS,
@@ -91,4 +165,6 @@ module.exports = {
   normalizeTimeSlots,
   syncLegacyPricingFromSlots,
   getDefaultTimeSlotsForType,
+  isStartTimeInPricingSlot,
+  estimatePricingFromCourtDoc,
 };

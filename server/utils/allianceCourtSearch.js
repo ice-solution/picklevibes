@@ -21,6 +21,7 @@ const {
 } = require('../services/picklevibesAvailabilityClient');
 const { isBookingStartInPast } = require('./bookingDateTime');
 const { resolveStoreBookingPolicies } = require('./storeBookingPolicies');
+const { estimatePricingFromCourtDoc } = require('./courtPricing');
 
 function addMinutesToTime(startTime, minutes) {
   const [h, m] = startTime.split(':').map(Number);
@@ -208,8 +209,13 @@ async function checkCourtSlotLocal(court, store, { date, startTime, duration }, 
     return { available: false, reason: '已預約' };
   }
 
+  // 無匹配價錢時段時 getPriceForTime=0 → 唔當可預約（避免搜尋顯示「—」）
+  const totalPrice = court.calculateRangePrice(startTime, endTime, bookingDate);
   const basePrice = court.getPriceForTime(startTime, bookingDate);
-  const totalPrice = Math.round((basePrice * duration) / 60);
+  if (!totalPrice || totalPrice <= 0 || !basePrice || basePrice <= 0) {
+    return { available: false, reason: '該時段未設定價錢' };
+  }
+
   const slug = courtSlug || court.slug;
   const urls = buildBookingUrls(store.slug, slug, date, court._id);
 
@@ -228,7 +234,10 @@ async function checkCourtSlotLocal(court, store, { date, startTime, duration }, 
   };
 }
 
-function buildCheckFromRemoteAvailability(availability, { date, startTime, durationNum, storeSlug, courtSlug, courtId }) {
+function buildCheckFromRemoteAvailability(
+  availability,
+  { date, startTime, durationNum, storeSlug, courtSlug, courtId, court }
+) {
   const endTime = addMinutesToTime(startTime, durationNum);
   const urls = buildBookingUrls(storeSlug, courtSlug, date, courtId);
 
@@ -239,12 +248,27 @@ function buildCheckFromRemoteAvailability(availability, { date, startTime, durat
     };
   }
 
+  const remoteTotal = Number(availability.pricing?.totalPrice);
+  let pricing = availability.pricing || undefined;
+  if (!Number.isFinite(remoteTotal) || remoteTotal <= 0) {
+    // PV 有時 available 但 totalPrice=0；用場地 timeSlots 再估一次
+    const bookingDate = new Date(`${date}T12:00:00+08:00`);
+    const isWeekend =
+      typeof court?.isWeekend === 'function'
+        ? court.isWeekend(bookingDate)
+        : bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
+    pricing = estimatePricingFromCourtDoc(court?.pricing, startTime, endTime, { isWeekend });
+    if (!pricing) {
+      return { available: false, reason: '該時段未設定價錢' };
+    }
+  }
+
   return {
     available: true,
     startTime,
     endTime,
     duration: durationNum,
-    pricing: availability.pricing || undefined,
+    pricing,
     bookingUrl: urls.booking,
     deepLink: urls.deepLink,
   };
@@ -361,6 +385,7 @@ async function searchViaPickleVibesApi({
             storeSlug: store.slug,
             courtSlug: effectiveSlug,
             courtId,
+            court,
           });
           rows.push(
             buildSearchResult(store, court, effectiveSlug, check, {
@@ -764,15 +789,37 @@ async function searchNearbySoonAvailability({
   const hourNow = Number(get('hour'));
   const minuteNow = Number(get('minute'));
 
+  // 全日可掃（含通宵／24h 店）；預設而家起計 horizonHours 內嘅整點
   let startHour = minuteNow === 0 ? hourNow : hourNow + 1;
-  if (startHour < 8) startHour = 8;
+  let startDayOffset = 0;
+  if (startHour >= 24) {
+    startHour = 0;
+    startDayOffset = 1;
+  }
+
+  const addDaysToYmd = (ymd, days) => {
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + Number(days || 0)));
+    return dt.toISOString().slice(0, 10);
+  };
+
+  /** @type {{ date: string, startTime: string }[]} */
   const scannedSlots = [];
-  for (let h = startHour; h <= 22 && scannedSlots.length < horizon; h += 1) {
-    // 時段開始須落在「而家起計 horizonHours」內
-    const minutesFromNow = h * 60 - (hourNow * 60 + minuteNow);
+  for (let step = 0; scannedSlots.length < horizon && step < 48; step += 1) {
+    let hour = startHour + step;
+    let dayOffset = startDayOffset;
+    while (hour >= 24) {
+      hour -= 24;
+      dayOffset += 1;
+    }
+    const minutesFromNow =
+      dayOffset * 24 * 60 + hour * 60 - (hourNow * 60 + minuteNow);
     if (minutesFromNow < 0) continue;
     if (minutesFromNow > horizon * 60) break;
-    scannedSlots.push(`${String(h).padStart(2, '0')}:00`);
+    scannedSlots.push({
+      date: addDaysToYmd(date, dayOffset),
+      startTime: `${String(hour).padStart(2, '0')}:00`,
+    });
   }
 
   if (scannedSlots.length === 0) {
@@ -792,12 +839,13 @@ async function searchNearbySoonAvailability({
   const storeMap = new Map();
   let lastStoreCount = 0;
 
-  for (const startTime of scannedSlots) {
+  for (const slot of scannedSlots) {
+    const { date: slotDate, startTime } = slot;
     let data;
     try {
       data = await searchAllianceCourtAvailability({
         district: '',
-        date,
+        date: slotDate,
         startTime,
         duration: durationNum,
         courtType: '',
@@ -817,7 +865,7 @@ async function searchNearbySoonAvailability({
       const bookingUrl =
         cheapestCourt?.bookingUrl ||
         (cheapestCourt
-          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${date}?startTime=${startTime}&duration=${durationNum}${
+          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${slotDate}?startTime=${startTime}&duration=${durationNum}${
               nearbyCourtId ? `&courtId=${encodeURIComponent(String(nearbyCourtId))}` : ''
             }`
           : null);
@@ -828,7 +876,7 @@ async function searchNearbySoonAvailability({
           priceFrom: group.priceFrom,
           distanceKm: group.distanceKm,
           nextSlot: {
-            date,
+            date: slotDate,
             startTime,
             endTime: cheapestCourt?.endTime || addMinutesToTime(startTime, durationNum),
           },
@@ -841,11 +889,14 @@ async function searchNearbySoonAvailability({
 
   let byStore = [...storeMap.values()];
   byStore.sort((a, b) => {
-    const da = a.distanceKm;
-    const db = b.distanceKm;
-    if (da != null && db != null && da !== db) return da - db;
-    if (da != null && db == null) return -1;
-    if (da == null && db != null) return 1;
+    const distA = a.distanceKm;
+    const distB = b.distanceKm;
+    if (distA != null && distB != null && distA !== distB) return distA - distB;
+    if (distA != null && distB == null) return -1;
+    if (distA == null && distB != null) return 1;
+    const dateA = a.nextSlot?.date || '';
+    const dateB = b.nextSlot?.date || '';
+    if (dateA !== dateB) return dateA.localeCompare(dateB);
     const ta = a.nextSlot?.startTime || '99:99';
     const tb = b.nextSlot?.startTime || '99:99';
     if (ta !== tb) return ta.localeCompare(tb);
@@ -866,7 +917,7 @@ async function searchNearbySoonAvailability({
       storeCount: lastStoreCount,
       availableStoreCount: byStore.length,
       sortedByDistance: userLat != null && userLng != null,
-      scannedSlots,
+      scannedSlots: scannedSlots.map((s) => `${s.date} ${s.startTime}`),
     },
   };
 }

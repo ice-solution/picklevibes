@@ -93,9 +93,9 @@ type SearchResponse = {
   };
 };
 
-const ALL_TIME_OPTIONS = Array.from({ length: 15 }, (_, i) => {
-  const hour = i + 8;
-  return `${String(hour).padStart(2, '0')}:00`;
+/** 全日 00:00–23:00（支援 24 小時店；實際營業再由後端／場地過濾） */
+const ALL_TIME_OPTIONS = Array.from({ length: 24 }, (_, i) => {
+  return `${String(i).padStart(2, '0')}:00`;
 });
 
 /** 香港日曆 YYYY-MM-DD（與後端 bookingDateTime 一致） */
@@ -174,22 +174,21 @@ function hkHourMinute(now = new Date()) {
   };
 }
 
-/** 下一個整點：4:09 → 17:00；剛好 5:00 → 17:00 */
-function nextUpcomingHour(now = new Date()): string {
+/** 下一個整點：16:09 → 17:00；剛好 17:00 → 17:00；23:30 → null（今日已盡） */
+function nextUpcomingHour(now = new Date()): string | null {
   const { hour, minute } = hkHourMinute(now);
-  let h = minute === 0 ? hour : hour + 1;
-  if (h < 8) h = 8;
-  if (h > 22) h = 22;
+  const h = minute === 0 ? hour : hour + 1;
+  if (h >= 24) return null;
   return `${String(h).padStart(2, '0')}:00`;
 }
 
-function firstAvailableStartTime(dateYmd: string, preferred?: string) {
+function firstAvailableStartTime(dateYmd: string, preferred?: string | null) {
   const opts = availableTimeOptions(dateYmd);
   if (preferred && opts.includes(preferred)) return preferred;
-  return opts[0] || ALL_TIME_OPTIONS[ALL_TIME_OPTIONS.length - 1];
+  return opts[0] || '';
 }
 
-/** 打開頁面預設：今日 → 最近下一個可預約整點；其他日期 → 10:00 */
+/** 打開頁面預設：今日 → 而家起下一個整點；其他日期 → 10:00 */
 function defaultStartTime(dateYmd: string, preferredFromUrl?: string | null) {
   if (preferredFromUrl && availableTimeOptions(dateYmd).includes(preferredFromUrl)) {
     return preferredFromUrl;
@@ -308,7 +307,8 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
     const urlTime = syncUrl ? searchParams.get('startTime') : null;
     return defaultStartTime(d, urlTime);
   });
-  const [duration, setDuration] = useState(syncUrl ? searchParams.get('duration') || '60' : '60');
+  // 預設搵而家起 2 小時；URL 有 duration 先跟 URL
+  const [duration, setDuration] = useState(syncUrl ? searchParams.get('duration') || '120' : '120');
   const [courtType, setCourtType] = useState(syncUrl ? searchParams.get('courtType') || '' : '');
 
   const [loading, setLoading] = useState(false);
@@ -433,7 +433,7 @@ const PickleCourtCourtSearch: React.FC<Props> = ({ embedded = false, syncUrl = f
         district: area.district,
         date: d,
         startTime: t,
-        duration: searchParams.get('duration') || '60',
+        duration: searchParams.get('duration') || '120',
         courtType: searchParams.get('courtType') || '',
       });
     }
