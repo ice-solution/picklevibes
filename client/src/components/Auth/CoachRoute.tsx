@@ -1,13 +1,13 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { hasRole } from '../../utils/userRoles';
+import { hasCoachAccess } from '../../utils/userRoles';
 
 interface CoachRouteProps {
   children: React.ReactNode;
 }
 
-/** 需登入且具 coach 角色（可同時為選手） */
+/** 需登入且為教練或管理員（管理員視同教練） */
 const CoachRoute: React.FC<CoachRouteProps> = ({ children }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -27,7 +27,7 @@ const CoachRoute: React.FC<CoachRouteProps> = ({ children }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (!hasRole(user, 'coach')) {
+  if (!hasCoachAccess(user)) {
     return <Navigate to="/" replace />;
   }
 

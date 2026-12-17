@@ -151,6 +151,7 @@ const UserManagement: React.FC = () => {
   const [monthlyPassForm, setMonthlyPassForm] = useState({
     planType: 'reclub_unlimited' as 'reclub_unlimited' | 'off_peak',
     durationDays: 30,
+    expiresAtYmd: '',
   });
   const [monthlyPassBusy, setMonthlyPassBusy] = useState(false);
   const [showProfileEditModal, setShowProfileEditModal] = useState(false);
@@ -660,15 +661,48 @@ const UserManagement: React.FC = () => {
     setShowMembershipModal(true);
   };
 
+  const toYmdInHk = (iso?: string | null) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  };
+
+  const syncMonthlyPassExpiresField = (
+    planType: 'reclub_unlimited' | 'off_peak',
+    entitlements: Array<{ planType: string; expiresAt: string }>
+  ) => {
+    const hit = entitlements.find((e) => e.planType === planType);
+    return toYmdInHk(hit?.expiresAt) || toYmdInHk(new Date().toISOString());
+  };
+
   const handleOpenMonthlyPass = async (user: User) => {
     setSelectedUser(user);
-    setMonthlyPassForm({ planType: 'reclub_unlimited', durationDays: 30 });
+    setMonthlyPassForm({
+      planType: 'reclub_unlimited',
+      durationDays: 30,
+      expiresAtYmd: '',
+    });
     setShowMonthlyPassModal(true);
     try {
       const res = await axios.get(`/monthly-pass-plans/users/${user._id}/entitlements`);
-      setMonthlyPassEntitlements(res.data.entitlements || []);
+      const list = res.data.entitlements || [];
+      setMonthlyPassEntitlements(list);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        expiresAtYmd: syncMonthlyPassExpiresField(f.planType, list),
+      }));
     } catch {
       setMonthlyPassEntitlements([]);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        expiresAtYmd: toYmdInHk(new Date().toISOString()),
+      }));
     }
   };
 
@@ -684,10 +718,46 @@ const UserManagement: React.FC = () => {
       const res = await axios.get(
         `/monthly-pass-plans/users/${selectedUser._id}/entitlements`
       );
-      setMonthlyPassEntitlements(res.data.entitlements || []);
+      const list = res.data.entitlements || [];
+      setMonthlyPassEntitlements(list);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        expiresAtYmd: syncMonthlyPassExpiresField(f.planType, list),
+      }));
       alert('已更新月卡');
     } catch (e: any) {
       alert(e.response?.data?.message || '更新月卡失敗');
+    } finally {
+      setMonthlyPassBusy(false);
+    }
+  };
+
+  const handleSetMonthlyPassExpiry = async () => {
+    if (!selectedUser) return;
+    if (!monthlyPassForm.expiresAtYmd) {
+      alert('請選擇到期日');
+      return;
+    }
+    setMonthlyPassBusy(true);
+    try {
+      // 設為該日香港時間 23:59:59，全日都有效
+      await axios.put(`/monthly-pass-plans/users/${selectedUser._id}/entitlements`, {
+        planType: monthlyPassForm.planType,
+        expiresAt: `${monthlyPassForm.expiresAtYmd}T23:59:59+08:00`,
+        note: '管理員手動設定到期日',
+      });
+      const res = await axios.get(
+        `/monthly-pass-plans/users/${selectedUser._id}/entitlements`
+      );
+      const list = res.data.entitlements || [];
+      setMonthlyPassEntitlements(list);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        expiresAtYmd: syncMonthlyPassExpiresField(f.planType, list),
+      }));
+      alert('已設定到期日');
+    } catch (e: any) {
+      alert(e.response?.data?.message || '設定到期日失敗');
     } finally {
       setMonthlyPassBusy(false);
     }
@@ -706,7 +776,12 @@ const UserManagement: React.FC = () => {
       const res = await axios.get(
         `/monthly-pass-plans/users/${selectedUser._id}/entitlements`
       );
-      setMonthlyPassEntitlements(res.data.entitlements || []);
+      const list = res.data.entitlements || [];
+      setMonthlyPassEntitlements(list);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        expiresAtYmd: syncMonthlyPassExpiresField(f.planType, list),
+      }));
       alert('已終止月卡');
     } catch (e: any) {
       alert(e.response?.data?.message || '操作失敗');
@@ -1437,13 +1512,13 @@ const UserManagement: React.FC = () => {
                 
                 {editingField === 'role' && (
                   <div className="space-y-2">
-                    <p className="text-xs text-gray-500">可同時勾選教練與選手；管理員與其他角色互斥。</p>
+                    <p className="text-xs text-gray-500">可同時勾選教練與選手；管理員本身已可使用教練功能。</p>
                     {(
                       [
                         { id: 'user' as AppRole, hint: '一般用戶（無其他角色時）' },
                         { id: 'coach' as AppRole, hint: '教練後台／課堂' },
                         { id: 'athlete' as AppRole, hint: '選手折扣；可與教練並存' },
-                        { id: 'admin' as AppRole, hint: '平台管理員（互斥）' },
+                        { id: 'admin' as AppRole, hint: '平台管理員（含教練功能）' },
                       ] as const
                     ).map((opt) => (
                       <label
@@ -2290,17 +2365,39 @@ const UserManagement: React.FC = () => {
                 <span className="font-medium text-gray-700">類型</span>
                 <select
                   value={monthlyPassForm.planType}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const planType = e.target.value as 'reclub_unlimited' | 'off_peak';
                     setMonthlyPassForm((f) => ({
                       ...f,
-                      planType: e.target.value as 'reclub_unlimited' | 'off_peak',
-                    }))
-                  }
+                      planType,
+                      expiresAtYmd: syncMonthlyPassExpiresField(
+                        planType,
+                        monthlyPassEntitlements
+                      ),
+                    }));
+                  }}
                   className="mt-1 w-full border rounded-lg px-3 py-2"
                 >
                   <option value="reclub_unlimited">任打 Reclub</option>
                   <option value="off_peak">非繁忙時間</option>
                 </select>
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">到期日</span>
+                <input
+                  type="date"
+                  value={monthlyPassForm.expiresAtYmd}
+                  onChange={(e) =>
+                    setMonthlyPassForm((f) => ({
+                      ...f,
+                      expiresAtYmd: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full border rounded-lg px-3 py-2"
+                />
+                <span className="mt-1 block text-xs text-gray-500">
+                  直接改到期日（當日香港時間 23:59 前都有效）
+                </span>
               </label>
               <label className="block text-sm">
                 <span className="font-medium text-gray-700">延長日數</span>
@@ -2322,7 +2419,7 @@ const UserManagement: React.FC = () => {
                 </select>
               </label>
             </div>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 disabled={monthlyPassBusy}
@@ -2330,6 +2427,14 @@ const UserManagement: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-gray-100 text-sm"
               >
                 立即過期
+              </button>
+              <button
+                type="button"
+                disabled={monthlyPassBusy || !monthlyPassForm.expiresAtYmd}
+                onClick={() => void handleSetMonthlyPassExpiry()}
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm disabled:opacity-50"
+              >
+                設定到期日
               </button>
               <button
                 type="button"

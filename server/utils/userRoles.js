@@ -50,6 +50,11 @@ function hasAnyRole(userOrRoles, roles) {
   return list.some((r) => hasRole(userOrRoles, r));
 }
 
+/** 教練功能入口：教練或管理員皆可 */
+function hasCoachAccess(userOrRoles) {
+  return hasRole(userOrRoles, 'coach') || hasRole(userOrRoles, 'admin');
+}
+
 /** 相容舊單一 role 欄位 */
 function primaryRole(userOrRoles) {
   const roles = getRoles(userOrRoles);
@@ -136,6 +141,7 @@ module.exports = {
   getRoles,
   hasRole,
   hasAnyRole,
+  hasCoachAccess,
   primaryRole,
   syncPrimaryRole,
   normalizeRolesInput,

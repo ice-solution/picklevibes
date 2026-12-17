@@ -71,8 +71,8 @@ async function populateClass(id) {
 // @route   GET /api/coach-classes/calendar
 router.get('/calendar', auth, async (req, res) => {
   try {
-    const { hasRole } = require('../utils/userRoles');
-    if (!hasRole(req.user, 'coach')) {
+    const { hasCoachAccess } = require('../utils/userRoles');
+    if (!hasCoachAccess(req.user)) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
     const { start, end } = req.query;
@@ -96,8 +96,8 @@ router.get('/calendar', auth, async (req, res) => {
 // @route   GET /api/coach-classes/assignments
 router.get('/assignments', auth, async (req, res) => {
   try {
-    const { hasRole } = require('../utils/userRoles');
-    if (!hasRole(req.user, 'coach')) {
+    const { hasCoachAccess } = require('../utils/userRoles');
+    if (!hasCoachAccess(req.user)) {
       return res.status(403).json({ message: '僅教練可存取此功能' });
     }
     const items = await getCoachAssignments(req.user.id);

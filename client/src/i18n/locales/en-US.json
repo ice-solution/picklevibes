@@ -1103,6 +1103,7 @@
     },
     "actions": {
       "registerNow": "Register now",
+      "updateSessions": "Change / add sessions",
       "igQuery": "IG search"
     },
     "imagePreview": {

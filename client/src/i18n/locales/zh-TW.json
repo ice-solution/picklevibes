@@ -1102,6 +1102,7 @@
     },
     "actions": {
       "registerNow": "立即報名",
+      "updateSessions": "更改／加選課堂",
       "igQuery": "IG 查詢"
     },
     "imagePreview": {

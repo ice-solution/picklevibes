@@ -52,6 +52,13 @@ interface Activity {
   isFull: boolean;
   totalRegistered: number;
   availableSpots: number;
+  userRegistration?: {
+    id: string;
+    participantCount: number;
+    totalCost: number;
+    selectedSessionIds?: string[];
+    createdAt: string;
+  } | null;
 }
 
 interface RegistrationForm {
@@ -85,6 +92,11 @@ const ActivityRegister: React.FC = () => {
   });
 
   const isMulti = activity?.courseMode === 'multi_session';
+  const isMultiUpdate = Boolean(isMulti && activity?.userRegistration);
+  const previouslySelectedIds = useMemo(
+    () => (activity?.userRegistration?.selectedSessionIds || []).map(String),
+    [activity?.userRegistration?.selectedSessionIds]
+  );
   const unitPrice = isMulti
     ? Number(activity?.pricePerSession ?? activity?.price ?? 0)
     : Number(activity?.price ?? 0);
@@ -94,18 +106,33 @@ const ActivityRegister: React.FC = () => {
     return activity.sessions.filter((s) => s.status !== 'cancelled');
   }, [activity]);
 
+  const sessionSpots = (session: ActivitySession) => {
+    const raw =
+      session.availableSpots ??
+      Math.max(0, (session.maxParticipants || 0) - (session.currentParticipants || 0));
+    // 已持有該堂：名額應加回自己佔用的人數
+    if (previouslySelectedIds.includes(session._id)) {
+      const held = activity?.userRegistration?.participantCount || 0;
+      return raw + held;
+    }
+    return raw;
+  };
+
   const maxParticipantsSelectable = useMemo(() => {
     if (!activity) return 1;
     if (!isMulti) {
       return Math.min(10, Math.max(1, activity.availableSpots || 1));
     }
+    if (isMultiUpdate) {
+      return Math.max(1, activity.userRegistration?.participantCount || 1);
+    }
     if (selectedSessionIds.length === 0) return 10;
     const spots = selectedSessionIds.map((sid) => {
       const s = openSessions.find((x) => x._id === sid);
-      return s?.availableSpots ?? Math.max(0, (s?.maxParticipants || 0) - (s?.currentParticipants || 0));
+      return s ? sessionSpots(s) : 0;
     });
     return Math.min(10, Math.max(1, Math.min(...spots)));
-  }, [activity, isMulti, selectedSessionIds, openSessions]);
+  }, [activity, isMulti, isMultiUpdate, selectedSessionIds, openSessions, previouslySelectedIds]);
 
   useEffect(() => {
     if (!user) {
@@ -146,12 +173,31 @@ const ActivityRegister: React.FC = () => {
       const data = await response.json();
       setActivity(data);
 
+      const multi = data.courseMode === 'multi_session';
+      const existingIds = (data.userRegistration?.selectedSessionIds || []).map(String);
+      if (multi && existingIds.length) {
+        const openIds = new Set(
+          (data.sessions || [])
+            .filter((s: ActivitySession) => s.status !== 'cancelled')
+            .map((s: ActivitySession) => String(s._id))
+        );
+        setSelectedSessionIds(existingIds.filter((id: string) => openIds.has(id)));
+        setRegistrationData((prev) => ({
+          ...prev,
+          participantCount: data.userRegistration?.participantCount || prev.participantCount,
+          contactInfo: {
+            email: prev.contactInfo.email || user?.email || '',
+            phone: prev.contactInfo.phone || user?.phone || '',
+          },
+        }));
+      }
+
       if (!data.canRegister) {
         if (data.isExpired) {
           setError(t('activityRegister.errors.cannotRegister.expired'));
-        } else if (data.isFull) {
+        } else if (data.isFull && !(multi && data.userRegistration)) {
           setError(t('activityRegister.errors.cannotRegister.full'));
-        } else {
+        } else if (!(multi && data.userRegistration)) {
           setError(t('activityRegister.errors.cannotRegister.general'));
         }
       }
@@ -204,9 +250,7 @@ const ActivityRegister: React.FC = () => {
       }
       for (const sid of selectedSessionIds) {
         const s = openSessions.find((x) => x._id === sid);
-        const spots =
-          s?.availableSpots ??
-          Math.max(0, (s?.maxParticipants || 0) - (s?.currentParticipants || 0));
+        const spots = s ? sessionSpots(s) : 0;
         if (!s || registrationData.participantCount > spots) {
           setError(`所選課堂名額不足（剩餘 ${spots} 人）`);
           return;
@@ -271,10 +315,24 @@ const ActivityRegister: React.FC = () => {
     });
   };
 
-  const sessionCount = isMulti ? Math.max(selectedSessionIds.length, 0) : 1;
+  const addedSessionCount = isMulti
+    ? selectedSessionIds.filter((id) => !previouslySelectedIds.includes(id)).length
+    : 0;
+  const removedSessionCount = isMulti
+    ? previouslySelectedIds.filter((id) => !selectedSessionIds.includes(id)).length
+    : 0;
+  const sessionCount = isMulti
+    ? isMultiUpdate
+      ? addedSessionCount
+      : Math.max(selectedSessionIds.length, 0)
+    : 1;
   const baseCost = activity
     ? unitPrice * registrationData.participantCount * sessionCount
     : 0;
+  const refundEstimate =
+    isMultiUpdate && removedSessionCount > 0
+      ? unitPrice * registrationData.participantCount * removedSessionCount
+      : 0;
   const totalCost = redeemData ? redeemData.finalAmount : baseCost;
 
   if (loading) {
@@ -404,7 +462,14 @@ const ActivityRegister: React.FC = () => {
               animate={{ opacity: 1, x: 0 }}
               className="bg-white rounded-xl shadow-lg p-6"
             >
-              <h2 className="text-xl font-bold text-gray-900 mb-6">{t('activityRegister.form.fillInfo')}</h2>
+              <h2 className="text-xl font-bold text-gray-900 mb-6">
+                {isMultiUpdate ? '更改／加選課堂' : t('activityRegister.form.fillInfo')}
+              </h2>
+              {isMultiUpdate && (
+                <p className="mb-4 text-sm text-gray-600">
+                  你可以加選新課堂（只收新增部分），或取消已選課堂（將退回該堂積分）。人數沿用首次報名設定。
+                </p>
+              )}
 
               {error && (
                 <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4">
@@ -422,17 +487,15 @@ const ActivityRegister: React.FC = () => {
                       選擇課堂 <span className="text-red-500">*</span>
                     </label>
                     <p className="text-xs text-gray-500 mb-3">
-                      可任選一堂或多堂；費用＝每堂 × 堂數 × 人數
+                      {isMultiUpdate
+                        ? '可加選或取消課堂；本次只計算新增堂費用，取消堂將退款'
+                        : '可任選一堂或多堂；費用＝每堂 × 堂數 × 人數'}
                     </p>
                     <div className="space-y-2">
                       {openSessions.map((session) => {
-                        const spots =
-                          session.availableSpots ??
-                          Math.max(
-                            0,
-                            (session.maxParticipants || 0) - (session.currentParticipants || 0)
-                          );
-                        const disabled = spots < 1;
+                        const spots = sessionSpots(session);
+                        const alreadyHeld = previouslySelectedIds.includes(session._id);
+                        const disabled = spots < 1 && !alreadyHeld;
                         const checked = selectedSessionIds.includes(session._id);
                         return (
                           <label
@@ -462,6 +525,7 @@ const ActivityRegister: React.FC = () => {
                               </div>
                               <div className="text-xs text-gray-500 mt-0.5">
                                 剩餘 {spots} 位
+                                {alreadyHeld ? ' · 已報名' : ''}
                                 {session.status === 'confirmed' ? ' · 已成團' : ''}
                                 {session.minToConfirm
                                   ? ` · 成團 ${session.minToConfirm} 人`
@@ -490,7 +554,8 @@ const ActivityRegister: React.FC = () => {
                     onChange={(e) =>
                       handleInputChange('participantCount', parseInt(e.target.value, 10))
                     }
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                    disabled={isMultiUpdate}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100"
                   >
                     {Array.from({ length: maxParticipantsSelectable }, (_, i) => i + 1).map(
                       (num) => (
@@ -501,11 +566,13 @@ const ActivityRegister: React.FC = () => {
                     )}
                   </select>
                   <p className="text-xs text-gray-500 mt-1">
-                    {isMulti && selectedSessionIds.length === 0
-                      ? '請先選擇課堂，再確認可報名人數'
-                      : t('activityRegister.form.maxSelectable', {
-                          n: maxParticipantsSelectable,
-                        })}
+                    {isMultiUpdate
+                      ? '更改課堂時人數不可修改'
+                      : isMulti && selectedSessionIds.length === 0
+                        ? '請先選擇課堂，再確認可報名人數'
+                        : t('activityRegister.form.maxSelectable', {
+                            n: maxParticipantsSelectable,
+                          })}
                   </p>
                 </div>
 
@@ -580,8 +647,16 @@ const ActivityRegister: React.FC = () => {
                     </div>
                     {isMulti && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-600">已選堂數：</span>
+                        <span className="text-gray-600">
+                          {isMultiUpdate ? '本次新增堂數：' : '已選堂數：'}
+                        </span>
                         <span className="text-gray-900">{sessionCount} 堂</span>
+                      </div>
+                    )}
+                    {isMultiUpdate && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-600">目前合共選堂：</span>
+                        <span className="text-gray-900">{selectedSessionIds.length} 堂</span>
                       </div>
                     )}
                     <div className="flex justify-between text-sm">
@@ -606,9 +681,19 @@ const ActivityRegister: React.FC = () => {
                         </div>
                       </>
                     )}
+                    {refundEstimate > 0 && (
+                      <div className="flex justify-between text-sm text-green-600">
+                        <span>預計退款：</span>
+                        <span>
+                          {refundEstimate} {t('common.currency')}
+                        </span>
+                      </div>
+                    )}
                     <div className="border-t border-gray-200 pt-2">
                       <div className="flex justify-between font-semibold">
-                        <span className="text-gray-900">{t('activityRegister.cost.total')}:</span>
+                        <span className="text-gray-900">
+                          {isMultiUpdate ? '本次需付' : t('activityRegister.cost.total')}:
+                        </span>
                         <span className="text-primary-600">
                           {totalCost} {t('common.currency')}
                         </span>
@@ -635,7 +720,13 @@ const ActivityRegister: React.FC = () => {
                   >
                     {submitting
                       ? t('activityRegister.buttons.submitting')
-                      : t('activityRegister.buttons.submit', { totalPts: totalCost })}
+                      : isMultiUpdate
+                        ? totalCost > 0
+                          ? `確認更新（加收 ${totalCost} 積分）`
+                          : refundEstimate > 0
+                            ? `確認更新（退回 ${refundEstimate} 積分）`
+                            : '確認更新課堂'
+                        : t('activityRegister.buttons.submit', { totalPts: totalCost })}
                   </button>
                 </div>
               </form>

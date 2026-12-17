@@ -44,6 +44,11 @@ export function hasAnyRole(
   return roles.some((r) => hasRole(user, r));
 }
 
+/** 教練功能入口：教練或管理員皆可 */
+export function hasCoachAccess(user: RoleBearing | null | undefined): boolean {
+  return hasRole(user, 'coach') || hasRole(user, 'admin');
+}
+
 export const ROLE_LABEL_ZH: Record<AppRole, string> = {
   user: '用戶',
   admin: '管理員',

@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useShopConfig } from '../../contexts/ShopConfigContext';
 import { useMaintenance } from '../../hooks/useMaintenance';
 import { canOpenAdminV2 } from '../../utils/authRedirect';
-import { hasRole } from '../../utils/userRoles';
+import { hasCoachAccess, hasRole } from '../../utils/userRoles';
 import LanguageSwitcher from '../Common/LanguageSwitcher';
 import {
   Bars3Icon,
@@ -85,7 +85,7 @@ const Navbar: React.FC = () => {
   const isMaintenanceMode = maintenanceStatus?.maintenanceMode;
   const isAdmin = hasRole(user, 'admin');
   const canManage = canOpenAdminV2(user);
-  const isCoach = hasRole(user, 'coach');
+  const isCoach = hasCoachAccess(user);
   const isAdminV2 = useMemo(() => location.pathname.startsWith('/admin-v2'), [location.pathname]);
 
   if (isMaintenanceMode && !isAdmin) {

@@ -72,6 +72,7 @@ interface Activity {
     id: string;
     participantCount: number;
     totalCost: number;
+    selectedSessionIds?: string[];
     createdAt: string;
   } | null;
 }
@@ -188,19 +189,28 @@ const ActivityDetail: React.FC = () => {
     }
   };
 
+  const isMulti = activity?.courseMode === 'multi_session';
+
   const canRegister = () => {
     if (!user) return false;
     if (!activity) return false;
-    if (activity.userRegistration) return false; // 已報名
+    // 單次活動：已報名不可再報；多分堂：允許加堂／改選
+    if (activity.userRegistration && !isMulti) return false;
     // 以前端時間動態判斷：非 upcoming 一律不可報名
     const derived = getDerivedStatus(activity);
     if (derived !== 'upcoming') return false;
-    // 同時保留後端虛擬欄位條件
-    return activity.canRegister && activity.availableSpots > 0 && !activity.isExpired;
+    if (activity.isExpired) return false;
+    if (isMulti) {
+      return Boolean(activity.canRegister);
+    }
+    return activity.canRegister && activity.availableSpots > 0;
   };
 
   const getRegisterButtonText = () => {
     if (!activity) return '';
+    if (activity.userRegistration && isMulti && canRegister()) {
+      return t('activityDetail.actions.updateSessions');
+    }
     if (activity.userRegistration) return t('activityDetail.registration.yourRegistered');
     const derived = getDerivedStatus(activity);
     if (derived === 'completed') return t('activityDetail.registration.completed');
@@ -562,7 +572,9 @@ const ActivityDetail: React.FC = () => {
                     className="flex-1 flex items-center justify-center px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors font-medium"
                   >
                     <UserPlusIcon className="h-5 w-5 mr-2" />
-                    {t('activityDetail.actions.registerNow')}
+                    {activity.userRegistration && isMulti
+                      ? t('activityDetail.actions.updateSessions')
+                      : t('activityDetail.actions.registerNow')}
                   </Link>
                 ) : activity.userRegistration ? (
                   <button
