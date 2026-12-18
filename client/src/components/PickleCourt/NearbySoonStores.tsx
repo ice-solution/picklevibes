@@ -9,6 +9,7 @@ import {
 } from '@heroicons/react/24/outline';
 import apiConfig from '../../config/api';
 import { resolveMediaUrl } from '../../utils/storeBrandUtils';
+import { COURT_TYPE_BADGE_LABEL } from '../../constants/hkDistricts';
 
 type NearbyStoreCard = {
   store: {
@@ -21,6 +22,9 @@ type NearbyStoreCard = {
     coverImage?: string | null;
     bannerUrl?: string | null;
   };
+  /** competition | training | solo（solo 含 dink） */
+  courtType?: string | null;
+  courtName?: string | null;
   availableCourtCount: number;
   priceFrom: number | null;
   distanceKm: number | null;
@@ -89,6 +93,11 @@ const NearbySoonStores: React.FC = () => {
   }, [load]);
 
   const items = data?.byStore || [];
+
+  const typeLabel = (type?: string | null) => {
+    if (!type) return '';
+    return COURT_TYPE_BADGE_LABEL[type] || type;
+  };
 
   return (
     <section
@@ -160,7 +169,7 @@ const NearbySoonStores: React.FC = () => {
 
         {!loading && !error && items.length > 0 && (
           <ul className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:overflow-visible">
-            {items.slice(0, 6).map((item) => {
+            {items.slice(0, 9).map((item) => {
               const cover =
                 resolveMediaUrl(
                   item.store.coverImage || item.store.bannerUrl || item.store.logoUrl
@@ -168,9 +177,11 @@ const NearbySoonStores: React.FC = () => {
               const href =
                 item.bookingUrl ||
                 `/booking/${item.store.slug}/${item.nextSlot.date}?startTime=${item.nextSlot.startTime}&duration=60`;
+              const label = typeLabel(item.courtType);
+              const cardKey = `${item.store.id}:${item.courtType || 'any'}:${item.nextSlot.startTime}`;
               return (
                 <li
-                  key={item.store.id}
+                  key={cardKey}
                   className="min-w-[260px] max-w-[300px] lg:min-w-0 lg:max-w-none snap-start"
                 >
                   <Link
@@ -190,6 +201,14 @@ const NearbySoonStores: React.FC = () => {
                       <p className="font-semibold text-pickcourt-navy text-sm line-clamp-1">
                         {item.store.name}
                       </p>
+                      {label && (
+                        <p className="mt-0.5">
+                          <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                            {label}
+                            {item.courtName ? ` · ${item.courtName}` : ''}
+                          </span>
+                        </p>
+                      )}
                       <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap gap-x-2">
                         {item.distanceKm != null ? (
                           <span className="inline-flex items-center gap-0.5">

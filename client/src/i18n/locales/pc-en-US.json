@@ -152,7 +152,7 @@
     "nearbySoon": {
       "titleNearby": "Open soon nearby",
       "titleAllHk": "Open soon across HK",
-      "subtitle": "Alliance venues with open courts in about the next two hours",
+      "subtitle": "Open courts in about the next two hours, listed by court type",
       "loading": "Finding open courts…",
       "loadFail": "Failed to load",
       "retry": "Retry",

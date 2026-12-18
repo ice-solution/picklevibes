@@ -140,16 +140,29 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
 
   const buildSlotsForDay = useCallback(() => {
     const slots: Array<{ start: string; end: string; available: boolean; price: number; isPast: boolean }> = [];
-    const startHour = court?.type === 'solo' ? 8 : 0;
-    const endHour = court?.type === 'solo' ? 23 : 24;
+    // 跟場地當日營業時間產生格仔（唔再寫死 solo 08–23）
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const dayKey = dayNames[new Date(`${date}T12:00:00+08:00`).getDay()];
+    const schedule = court?.operatingHours?.[dayKey];
+    const parseHour = (hm: string | undefined, fallback: number) => {
+      if (!hm) return fallback;
+      if (hm === '24:00') return 24;
+      const h = parseInt(String(hm).split(':')[0], 10);
+      return Number.isFinite(h) ? h : fallback;
+    };
+    const startHour =
+      schedule?.isOpen === false ? 0 : parseHour(schedule?.start, 0);
+    const endHour =
+      schedule?.isOpen === false ? 0 : parseHour(schedule?.end, 24);
     const now = new Date();
 
     for (let hour = startHour; hour < endHour; hour++) {
       const startTime = `${hour.toString().padStart(2, '0')}:00`;
       const slotEndHour = hour + Math.floor(selectedDuration / 60);
-      const endTime = `${slotEndHour.toString().padStart(2, '0')}:00`;
+      const endTime =
+        slotEndHour >= 24 ? '24:00' : `${slotEndHour.toString().padStart(2, '0')}:00`;
 
-      if (slotEndHour <= 24) {
+      if (slotEndHour <= endHour && slotEndHour <= 24) {
         const isPast = isPastSlotAt(startTime, date, now);
         slots.push({
           start: startTime,
@@ -161,7 +174,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
       }
     }
     return slots;
-  }, [court?.type, date, selectedDuration]);
+  }, [court?.operatingHours, date, selectedDuration]);
 
   useEffect(() => {
     if (!courtId || !date) return;
@@ -214,7 +227,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
     return () => {
       batchRequestIdRef.current += 1;
     };
-  }, [courtId, date, selectedDuration, court?.type, buildSlotsForDay, checkBatchAvailability, checkSlotAvailability]);
+  }, [courtId, date, selectedDuration, buildSlotsForDay, checkBatchAvailability, checkSlotAvailability]);
 
   const handleSlotSelect = (slot: { start: string; end: string; available: boolean; price: number }) => {
     if (slot.available) {

@@ -152,7 +152,7 @@
     "nearbySoon": {
       "titleNearby": "附近即將有空",
       "titleAllHk": "全港即將有空",
-      "subtitle": "未來約兩小時內有空場嘅聯盟場館",
+      "subtitle": "未來約兩小時內有空場；按標準場／非標準場／單人場分開顯示",
       "loading": "搵緊附近空場…",
       "loadFail": "載入失敗",
       "retry": "再試",

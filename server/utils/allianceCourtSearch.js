@@ -835,8 +835,16 @@ async function searchNearbySoonAvailability({
     };
   }
 
-  /** storeId → aggregated card */
-  const storeMap = new Map();
+  /** 搜尋 UI 三類：solo+dink → solo；其餘跟 court.type */
+  const typeGroupOf = (courtType) => {
+    if (courtType === 'solo' || courtType === 'dink') return 'solo';
+    if (courtType === 'training') return 'training';
+    if (courtType === 'competition') return 'competition';
+    return String(courtType || 'other');
+  };
+
+  /** `${storeId}:${typeGroup}` → 按店＋場地類別一張卡 */
+  const offerMap = new Map();
   let lastStoreCount = 0;
 
   for (const slot of scannedSlots) {
@@ -860,34 +868,56 @@ async function searchNearbySoonAvailability({
     for (const group of data.byStore || []) {
       const sid = String(group.store?.id || '');
       if (!sid) continue;
-      const cheapestCourt = (group.courts || [])[0];
-      const nearbyCourtId = cheapestCourt?.court?.id;
-      const bookingUrl =
-        cheapestCourt?.bookingUrl ||
-        (cheapestCourt
-          ? `/booking/${group.store.slug}/${cheapestCourt.court?.slug || 'court'}/${slotDate}?startTime=${startTime}&duration=${durationNum}${
-              nearbyCourtId ? `&courtId=${encodeURIComponent(String(nearbyCourtId))}` : ''
-            }`
-          : null);
-      if (!storeMap.has(sid)) {
-        storeMap.set(sid, {
-          store: group.store,
-          availableCourtCount: group.availableCourtCount,
-          priceFrom: group.priceFrom,
-          distanceKm: group.distanceKm,
-          nextSlot: {
-            date: slotDate,
-            startTime,
-            endTime: cheapestCourt?.endTime || addMinutesToTime(startTime, durationNum),
-          },
-          bookingUrl,
-        });
+
+      /** @type {Map<string, any[]>} */
+      const byType = new Map();
+      for (const item of group.courts || []) {
+        if (!item?.available) continue;
+        const tg = typeGroupOf(item.court?.type);
+        if (!byType.has(tg)) byType.set(tg, []);
+        byType.get(tg).push(item);
       }
-      // 已有更早時段則保留；只更新場數／價錢若更好唔改 nextSlot
+
+      for (const [typeGroup, courts] of byType) {
+        courts.sort(
+          (a, b) => (a.pricing?.totalPrice ?? 999999) - (b.pricing?.totalPrice ?? 999999)
+        );
+        const cheapest = courts[0];
+        const courtId = cheapest?.court?.id;
+        const bookingUrl =
+          cheapest?.bookingUrl ||
+          (cheapest
+            ? `/booking/${group.store.slug}/${cheapest.court?.slug || 'court'}/${slotDate}?startTime=${startTime}&duration=${durationNum}${
+                courtId ? `&courtId=${encodeURIComponent(String(courtId))}` : ''
+              }`
+            : null);
+        const prices = courts
+          .map((c) => Number(c.pricing?.totalPrice))
+          .filter((p) => Number.isFinite(p) && p >= 0);
+        const priceFrom = prices.length ? Math.min(...prices) : null;
+        const key = `${sid}:${typeGroup}`;
+        if (!offerMap.has(key)) {
+          offerMap.set(key, {
+            store: group.store,
+            courtType: typeGroup,
+            courtName: cheapest?.court?.name || null,
+            availableCourtCount: courts.length,
+            priceFrom,
+            distanceKm: group.distanceKm,
+            nextSlot: {
+              date: slotDate,
+              startTime,
+              endTime: cheapest?.endTime || addMinutesToTime(startTime, durationNum),
+            },
+            bookingUrl,
+          });
+        }
+        // 已有更早時段則保留該類別卡
+      }
     }
   }
 
-  let byStore = [...storeMap.values()];
+  let byStore = [...offerMap.values()];
   byStore.sort((a, b) => {
     const distA = a.distanceKm;
     const distB = b.distanceKm;
@@ -900,6 +930,10 @@ async function searchNearbySoonAvailability({
     const ta = a.nextSlot?.startTime || '99:99';
     const tb = b.nextSlot?.startTime || '99:99';
     if (ta !== tb) return ta.localeCompare(tb);
+    const typeOrder = { competition: 0, training: 1, solo: 2 };
+    const oa = typeOrder[a.courtType] ?? 9;
+    const ob = typeOrder[b.courtType] ?? 9;
+    if (oa !== ob) return oa - ob;
     return (a.priceFrom ?? 999999) - (b.priceFrom ?? 999999);
   });
   byStore = byStore.slice(0, 12);
@@ -915,7 +949,8 @@ async function searchNearbySoonAvailability({
     byStore,
     meta: {
       storeCount: lastStoreCount,
-      availableStoreCount: byStore.length,
+      availableStoreCount: new Set(byStore.map((x) => String(x.store?.id || ''))).size,
+      availableOfferCount: byStore.length,
       sortedByDistance: userLat != null && userLng != null,
       scannedSlots: scannedSlots.map((s) => `${s.date} ${s.startTime}`),
     },

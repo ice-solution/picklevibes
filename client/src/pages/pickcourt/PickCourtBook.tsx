@@ -36,7 +36,8 @@ type SlotCell = {
   reason?: string;
 };
 
-const HOURS = Array.from({ length: 14 }, (_, i) => i + 8); // 08–21
+/** 全日 00–23；實際營業／有價時段由 availability API 過濾 */
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 function hkYmd(d = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
