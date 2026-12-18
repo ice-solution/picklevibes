@@ -152,7 +152,7 @@
     "nearbySoon": {
       "titleNearby": "附近即將有空",
       "titleAllHk": "全港即將有空",
-      "subtitle": "未來約兩小時內有空場；按標準場／非標準場／單人場分開顯示",
+      "subtitle": "未來約兩小時內有空場；先按比賽場／單人場或特別場分組",
       "loading": "搵緊附近空場…",
       "loadFail": "載入失敗",
       "retry": "再試",
@@ -160,6 +160,8 @@
       "emptyDesc": "可以改用上方搜尋，或者睇全日訂場格。",
       "searchLink": "去搜尋",
       "bookLink": "睇全日格",
+      "groupMatch": "比賽場",
+      "groupSpecial": "單人場／特別場",
       "courtsAvailable": "{{count}} 面有空",
       "priceFrom": "${{price}} 起",
       "bookNow": "立即訂"

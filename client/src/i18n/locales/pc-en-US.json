@@ -152,7 +152,7 @@
     "nearbySoon": {
       "titleNearby": "Open soon nearby",
       "titleAllHk": "Open soon across HK",
-      "subtitle": "Open courts in about the next two hours, listed by court type",
+      "subtitle": "Open courts in about the next two hours, grouped by match vs solo/special",
       "loading": "Finding open courts…",
       "loadFail": "Failed to load",
       "retry": "Retry",
@@ -160,6 +160,8 @@
       "emptyDesc": "Try search above, or open the full-day book grid.",
       "searchLink": "Search",
       "bookLink": "Day grid",
+      "groupMatch": "Match courts",
+      "groupSpecial": "Solo / special courts",
       "courtsAvailable": "{{count}} courts open",
       "priceFrom": "From ${{price}}",
       "bookNow": "Book now"

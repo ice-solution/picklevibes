@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,11 @@ import {
 import apiConfig from '../../config/api';
 import { resolveMediaUrl } from '../../utils/storeBrandUtils';
 import { COURT_TYPE_BADGE_LABEL } from '../../constants/hkDistricts';
+
+/** 比賽場一組；單人場／特別場（training、solo、dink）另一組 */
+function offerBucket(courtType?: string | null): 'match' | 'special' {
+  return courtType === 'competition' ? 'match' : 'special';
+}
 
 type NearbyStoreCard = {
   store: {
@@ -99,6 +104,95 @@ const NearbySoonStores: React.FC = () => {
     return COURT_TYPE_BADGE_LABEL[type] || type;
   };
 
+  const grouped = useMemo(() => {
+    const match: NearbyStoreCard[] = [];
+    const special: NearbyStoreCard[] = [];
+    for (const item of items) {
+      if (offerBucket(item.courtType) === 'match') match.push(item);
+      else special.push(item);
+    }
+    return [
+      { key: 'match' as const, titleKey: 'pc.nearbySoon.groupMatch', items: match },
+      { key: 'special' as const, titleKey: 'pc.nearbySoon.groupSpecial', items: special },
+    ].filter((g) => g.items.length > 0);
+  }, [items]);
+
+  const renderCard = (item: NearbyStoreCard) => {
+    const cover =
+      resolveMediaUrl(item.store.coverImage || item.store.bannerUrl || item.store.logoUrl) || '';
+    const href =
+      item.bookingUrl ||
+      `/booking/${item.store.slug}/${item.nextSlot.date}?startTime=${item.nextSlot.startTime}&duration=60`;
+    const label = typeLabel(item.courtType);
+    const cardKey = `${item.store.id}:${item.courtType || 'any'}:${item.nextSlot.startTime}`;
+    return (
+      <li
+        key={cardKey}
+        className="min-w-[260px] max-w-[300px] lg:min-w-0 lg:max-w-none snap-start"
+      >
+        <Link
+          to={href.startsWith('http') ? href.replace(/^https?:\/\/[^/]+/, '') : href}
+          className="flex gap-3 h-full rounded-xl border border-slate-200 bg-white p-3 hover:border-pickcourt-gold/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pickcourt-gold"
+        >
+          <div className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-slate-100">
+            {cover ? (
+              <img src={cover} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <BuildingStorefrontIcon className="h-7 w-7 text-slate-300" />
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 flex flex-col">
+            <p className="font-semibold text-pickcourt-navy text-sm line-clamp-1">
+              {item.store.name}
+            </p>
+            {label && (
+              <p className="mt-0.5">
+                <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  {label}
+                  {item.courtName ? ` · ${item.courtName}` : ''}
+                </span>
+              </p>
+            )}
+            <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap gap-x-2">
+              {item.distanceKm != null ? (
+                <span className="inline-flex items-center gap-0.5">
+                  <MapPinIcon className="h-3 w-3" />
+                  {item.distanceKm} km
+                </span>
+              ) : (
+                (item.store.areaLabel || item.store.district) && (
+                  <span className="inline-flex items-center gap-0.5">
+                    <MapPinIcon className="h-3 w-3" />
+                    {item.store.areaLabel || item.store.district}
+                  </span>
+                )
+              )}
+              <span className="inline-flex items-center gap-0.5">
+                <ClockIcon className="h-3 w-3" />
+                {item.nextSlot.startTime}
+                {item.nextSlot.endTime ? `–${item.nextSlot.endTime}` : ''}
+              </span>
+            </p>
+            <p className="mt-1 text-xs text-slate-600">
+              {t('pc.nearbySoon.courtsAvailable', {
+                count: item.availableCourtCount,
+              })}
+              {item.priceFrom != null && item.priceFrom > 0
+                ? ` · ${t('pc.nearbySoon.priceFrom', { price: item.priceFrom })}`
+                : ''}
+            </p>
+            <span className="mt-auto pt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-[#0062E3]">
+              {t('pc.nearbySoon.bookNow')}
+              <ArrowRightIcon className="h-3.5 w-3.5" />
+            </span>
+          </div>
+        </Link>
+      </li>
+    );
+  };
+
   return (
     <section
       id="nearby-soon"
@@ -167,86 +261,20 @@ const NearbySoonStores: React.FC = () => {
           </div>
         )}
 
-        {!loading && !error && items.length > 0 && (
-          <ul className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:overflow-visible">
-            {items.slice(0, 9).map((item) => {
-              const cover =
-                resolveMediaUrl(
-                  item.store.coverImage || item.store.bannerUrl || item.store.logoUrl
-                ) || '';
-              const href =
-                item.bookingUrl ||
-                `/booking/${item.store.slug}/${item.nextSlot.date}?startTime=${item.nextSlot.startTime}&duration=60`;
-              const label = typeLabel(item.courtType);
-              const cardKey = `${item.store.id}:${item.courtType || 'any'}:${item.nextSlot.startTime}`;
-              return (
-                <li
-                  key={cardKey}
-                  className="min-w-[260px] max-w-[300px] lg:min-w-0 lg:max-w-none snap-start"
-                >
-                  <Link
-                    to={href.startsWith('http') ? href.replace(/^https?:\/\/[^/]+/, '') : href}
-                    className="flex gap-3 h-full rounded-xl border border-slate-200 bg-white p-3 hover:border-pickcourt-gold/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pickcourt-gold"
-                  >
-                    <div className="w-16 h-16 shrink-0 rounded-lg overflow-hidden bg-slate-100">
-                      {cover ? (
-                        <img src={cover} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <BuildingStorefrontIcon className="h-7 w-7 text-slate-300" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 flex flex-col">
-                      <p className="font-semibold text-pickcourt-navy text-sm line-clamp-1">
-                        {item.store.name}
-                      </p>
-                      {label && (
-                        <p className="mt-0.5">
-                          <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                            {label}
-                            {item.courtName ? ` · ${item.courtName}` : ''}
-                          </span>
-                        </p>
-                      )}
-                      <p className="mt-0.5 text-[11px] text-slate-500 flex flex-wrap gap-x-2">
-                        {item.distanceKm != null ? (
-                          <span className="inline-flex items-center gap-0.5">
-                            <MapPinIcon className="h-3 w-3" />
-                            {item.distanceKm} km
-                          </span>
-                        ) : (
-                          (item.store.areaLabel || item.store.district) && (
-                            <span className="inline-flex items-center gap-0.5">
-                              <MapPinIcon className="h-3 w-3" />
-                              {item.store.areaLabel || item.store.district}
-                            </span>
-                          )
-                        )}
-                        <span className="inline-flex items-center gap-0.5">
-                          <ClockIcon className="h-3 w-3" />
-                          {item.nextSlot.startTime}
-                          {item.nextSlot.endTime ? `–${item.nextSlot.endTime}` : ''}
-                        </span>
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {t('pc.nearbySoon.courtsAvailable', {
-                          count: item.availableCourtCount,
-                        })}
-                        {item.priceFrom != null && item.priceFrom > 0
-                          ? ` · ${t('pc.nearbySoon.priceFrom', { price: item.priceFrom })}`
-                          : ''}
-                      </p>
-                      <span className="mt-auto pt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-[#0062E3]">
-                        {t('pc.nearbySoon.bookNow')}
-                        <ArrowRightIcon className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+        {!loading && !error && grouped.length > 0 && (
+          <div className="space-y-8">
+            {grouped.map((group) => (
+              <div key={group.key}>
+                <h3 className="text-sm font-bold text-pickcourt-navy tracking-wide mb-3">
+                  {t(group.titleKey)}
+                  <span className="ml-2 font-medium text-slate-400">{group.items.length}</span>
+                </h3>
+                <ul className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory lg:grid lg:grid-cols-3 lg:overflow-visible">
+                  {group.items.slice(0, 6).map((item) => renderCard(item))}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </section>
