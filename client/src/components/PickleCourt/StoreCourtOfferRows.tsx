@@ -22,7 +22,7 @@ export type OfferCourt = {
   id: string;
   name: string;
   slug: string;
-  number: number;
+  number: number | string;
   type: string;
   capacity: number;
   description?: string;

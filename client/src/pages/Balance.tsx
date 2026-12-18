@@ -28,7 +28,7 @@ interface UserBalance {
       court: {
         _id: string;
         name: string;
-        number: number;
+        number: number | string;
         type: string;
       };
     };

@@ -24,7 +24,7 @@ type StoreCourt = {
   id: string;
   name: string;
   slug: string;
-  number: number;
+  number: number | string;
   type: string;
 };
 

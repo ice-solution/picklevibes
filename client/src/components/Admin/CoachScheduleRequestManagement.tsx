@@ -18,7 +18,7 @@ interface RequestRow {
   endTime: string;
   message?: string;
   status: 'pending' | 'approved' | 'rejected';
-  court?: { _id: string; name: string; number?: number } | null;
+  court?: { _id: string; name: string; number?: number | string } | null;
   booking?: { _id: string } | null;
   rejectionReason?: string;
   createdAt: string;

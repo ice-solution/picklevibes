@@ -51,7 +51,7 @@ type SearchResult = {
     id: string;
     name: string;
     slug: string;
-    number: number;
+    number: number | string;
     type: string;
     amenities?: string[];
     image?: string | null;

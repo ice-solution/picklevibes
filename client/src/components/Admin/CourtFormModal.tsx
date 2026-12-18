@@ -153,14 +153,14 @@ const CourtFormModal: React.FC<CourtFormModalProps> = ({
       return;
     }
 
-    const num = parseInt(number, 10);
+    const courtNumber = number.trim();
     const cap = parseInt(capacity, 10);
     if (!name.trim()) {
       setError('請輸入場地名稱');
       return;
     }
-    if (!Number.isInteger(num) || num < 1) {
-      setError('場地編號須為正整數');
+    if (!courtNumber || courtNumber.length > 20) {
+      setError('場地編號須為 1–20 個字符');
       return;
     }
     if (!Number.isInteger(cap) || cap < 2 || cap > 8) {
@@ -186,7 +186,7 @@ const CourtFormModal: React.FC<CourtFormModalProps> = ({
         await axios.put(`/courts/${court._id}`, {
           store: effectiveStoreId,
           name: name.trim(),
-          number: num,
+          number: courtNumber,
           capacity: cap,
           slug: normalizedSlug,
           description: description.trim() || undefined,
@@ -196,7 +196,7 @@ const CourtFormModal: React.FC<CourtFormModalProps> = ({
         await axios.post('/courts', {
           store: effectiveStoreId,
           name: name.trim(),
-          number: num,
+          number: courtNumber,
           type,
           capacity: cap,
           slug: normalizedSlug,
@@ -268,11 +268,12 @@ const CourtFormModal: React.FC<CourtFormModalProps> = ({
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">場地編號 *</label>
               <input
-                type="number"
-                min={1}
+                type="text"
                 value={number}
                 onChange={(e) => setNumber(e.target.value)}
                 required
+                maxLength={20}
+                placeholder="例如：1 或 A"
                 className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
               />
             </div>

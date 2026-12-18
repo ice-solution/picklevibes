@@ -28,7 +28,7 @@ interface CalendarEvent {
   status: string;
   poster?: string | null;
   notes?: string;
-  court?: { id: string; name: string; number?: number } | null;
+  court?: { id: string; name: string; number?: number | string } | null;
 }
 
 function eventStyle(type: EventType, status: string): { bg: string; border: string } {

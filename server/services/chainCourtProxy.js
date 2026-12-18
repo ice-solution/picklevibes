@@ -175,7 +175,7 @@ async function ensureLocalCourtStubFromRemote(remoteCourt, localStore) {
     _id: courtId,
     store: localStore._id,
     name: remoteCourt.name || 'Chain Court',
-    number: Number(remoteCourt.number) || 1,
+    number: String(remoteCourt.number ?? '1').trim() || '1',
     slug: remoteCourt.slug || undefined,
     type: remoteCourt.type || 'training',
     description: remoteCourt.description || 'PickleVibes 連鎖場地（PickCourt 同步）',

@@ -17,7 +17,7 @@ interface CoachInfo {
 interface CourtInfo {
   _id: string;
   name: string;
-  number?: number;
+  number?: number | string;
   store?: { name?: string } | string;
 }
 

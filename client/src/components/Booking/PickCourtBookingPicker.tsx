@@ -24,7 +24,7 @@ interface PickCourtBookingPickerProps {
     _id: string;
     name: string;
     type: string;
-    number: number;
+    number: number | string;
     capacity: number;
     description?: string;
   } | null;

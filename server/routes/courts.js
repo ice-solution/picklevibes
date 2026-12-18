@@ -513,7 +513,10 @@ router.post('/', [
   adminAuth,
   body('name').trim().isLength({ min: 1, max: 50 }).withMessage('場地名稱必須在1-50個字符之間'),
   body('store').notEmpty().withMessage('請選擇店鋪'),
-  body('number').isInt({ min: 1 }).withMessage('場地編號必須是正整數'),
+  body('number')
+    .customSanitizer((v) => (v == null ? v : String(v).trim()))
+    .isLength({ min: 1, max: 20 })
+    .withMessage('場地編號必須為1–20個字符'),
   body('type').isIn(['competition', 'training', 'solo', 'dink', 'full_venue']).withMessage('場地類型無效'),
   body('capacity').isInt({ min: 2, max: 8 }).withMessage('場地容量必須在2-8人之間'),
   body('slug').optional().trim().isLength({ min: 2, max: 60 }).withMessage('slug 長度須為 2–60'),
@@ -622,7 +625,11 @@ router.put('/:id', [
   adminAuth,
   body('store').optional().notEmpty().withMessage('請選擇店鋪'),
   body('name').optional().trim().isLength({ min: 1, max: 50 }).withMessage('場地名稱必須在1-50個字符之間'),
-  body('number').optional().isInt({ min: 1 }).withMessage('場地編號必須是正整數'),
+  body('number')
+    .optional()
+    .customSanitizer((v) => (v == null ? v : String(v).trim()))
+    .isLength({ min: 1, max: 20 })
+    .withMessage('場地編號必須為1–20個字符'),
   body('capacity').optional().isInt({ min: 2, max: 8 }).withMessage('場地容量必須在2-8人之間'),
   body('slug').optional().trim().isLength({ min: 2, max: 60 }).withMessage('slug 長度須為 2–60'),
   body('pricing.peakHour').optional().isFloat({ min: 0 }).withMessage('高峰時段價格不能為負數'),

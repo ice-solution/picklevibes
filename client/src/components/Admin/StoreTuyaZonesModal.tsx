@@ -11,7 +11,7 @@ import {
 interface CourtOption {
   _id: string;
   name: string;
-  number?: number;
+  number?: number | string;
   isActive?: boolean;
 }
 

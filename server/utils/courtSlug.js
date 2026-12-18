@@ -24,7 +24,13 @@ function isValidCourtSlug(slug) {
 function buildCourtSlug(type, number, sameTypeCount) {
   const prefix = TYPE_SLUG_PREFIX[type] || 'court';
   if (sameTypeCount <= 1) return prefix;
-  return `${prefix}-${number}`;
+  const suffix = String(number ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-]/g, '');
+  if (!suffix) return prefix;
+  return `${prefix}-${suffix}`;
 }
 
 async function suggestCourtSlug(Court, storeId, type, number, excludeCourtId) {

@@ -40,7 +40,7 @@ interface Court {
   store?: BookingStoreRef;
   slug?: string;
   name: string;
-  number: number;
+  number: number | string;
   type: 'competition' | 'training' | 'solo' | 'dink' | 'full_venue';
   description?: string;
   capacity: number;

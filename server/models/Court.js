@@ -30,9 +30,10 @@ const courtSchema = new mongoose.Schema({
     maxlength: [50, '場地名稱不能超過50個字符']
   },
   number: {
-    type: Number,
+    type: String,
     required: [true, '場地編號為必填項目'],
-    min: [1, '場地編號必須大於0']
+    trim: true,
+    maxlength: [20, '場地編號不能超過20個字符'],
   },
   /** 店內唯一 URL slug，如 match-court、solo-court-2 */
   slug: {
