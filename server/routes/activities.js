@@ -20,6 +20,7 @@ const {
 const {
   isMultiSession,
   sessionUnitPrice,
+  formatSessionLabel,
   validateMultiSessionPayload,
   normalizeSessionsFromBody,
   maybeConfirmSessionsAfterRegistration,
@@ -109,6 +110,47 @@ async function recalcActivityParticipantCount(activityId) {
   });
 
   return totalRegistered;
+}
+
+/** 多分堂：各堂人數由報名紀錄即時計（唔靠 session.currentParticipants 快取） */
+function buildSessionSummaries(activity, registrations) {
+  const counts = new Map();
+  for (const reg of registrations) {
+    if (reg.status !== 'registered') continue;
+    const n = Number(reg.participantCount) || 0;
+    for (const sid of reg.selectedSessionIds || []) {
+      const key = String(sid);
+      counts.set(key, (counts.get(key) || 0) + n);
+    }
+  }
+  return (activity.sessions || [])
+    .slice()
+    .sort((a, b) => new Date(a.startAt) - new Date(b.startAt))
+    .map((s) => ({
+      _id: String(s._id),
+      startAt: s.startAt,
+      endAt: s.endAt,
+      maxParticipants: s.maxParticipants,
+      minToConfirm: s.minToConfirm,
+      currentParticipants: counts.get(String(s._id)) || 0,
+      status: s.status,
+    }));
+}
+
+/**
+ * 加減參加者後重算人數。多分堂要按堂重算（activity.currentParticipants = 各堂加總），
+ * 回傳值一律為「已報名人數」（按報名紀錄 participantCount 加總）。
+ */
+async function refreshActivityParticipantTotals(activity) {
+  if (!isMultiSession(activity)) {
+    return recalcActivityParticipantCount(activity._id);
+  }
+  await recountSessionParticipants(activity._id);
+  const regs = await ActivityRegistration.find({
+    activity: activity._id,
+    status: 'registered'
+  }).select('participantCount');
+  return regs.reduce((sum, reg) => sum + (Number(reg.participantCount) || 0), 0);
 }
 
 /** 香港時區下的日曆日期 YYYY-MM-DD（與前台預約選擇的日期一致） */
@@ -860,7 +902,9 @@ router.get('/user/registrations', auth, async (req, res) => {
 router.get('/:id/registrations', [auth, adminAuth], async (req, res) => {
   try {
     const activityId = req.params.id;
-    const activity = await Activity.findById(activityId).select('title maxParticipants currentParticipants');
+    const activity = await Activity.findById(activityId).select(
+      'title maxParticipants currentParticipants courseMode pricePerSession price sessions'
+    );
 
     if (!activity) {
       return res.status(404).json({ message: '活動不存在' });
@@ -874,7 +918,12 @@ router.get('/:id/registrations', [auth, adminAuth], async (req, res) => {
       .filter(reg => reg.status === 'registered')
       .reduce((sum, reg) => sum + reg.participantCount, 0);
 
+    const multi = isMultiSession(activity);
+
     res.json({
+      courseMode: multi ? 'multi_session' : 'single',
+      pricePerSession: multi ? sessionUnitPrice(activity) : null,
+      sessions: multi ? buildSessionSummaries(activity, registrations) : [],
       registrations: registrations.map(reg => ({
         _id: reg._id,
         user: reg.user ? {
@@ -889,6 +938,14 @@ router.get('/:id/registrations', [auth, adminAuth], async (req, res) => {
         paymentStatus: reg.paymentStatus,
         contactInfo: reg.contactInfo,
         notes: reg.notes,
+        selectedSessionIds: (reg.selectedSessionIds || []).map(String),
+        sessionCharges: (reg.sessionCharges || []).map((c) => ({
+          sessionId: String(c.sessionId),
+          amount: c.amount,
+          refunded: Boolean(c.refunded),
+        })),
+        cancelledAt: reg.cancelledAt,
+        cancellationReason: reg.cancellationReason,
         createdAt: reg.createdAt,
         updatedAt: reg.updatedAt
       })),
@@ -1677,6 +1734,7 @@ router.post('/:id/admin/registrations', [
   body('contactInfo.email').optional().isEmail().withMessage('請提供有效的電子郵件地址'),
   body('contactInfo.phone').optional().matches(/^[0-9+\-\s()]+$/).withMessage('請提供有效的電話號碼'),
   body('deductPoints').optional().isBoolean(),
+  body('selectedSessionIds').optional().isArray().withMessage('課堂選擇格式無效'),
   body('notes').optional().isLength({ max: 200 }).withMessage('備註不能超過200個字符')
 ], async (req, res) => {
   try {
@@ -1693,7 +1751,8 @@ router.post('/:id/admin/registrations', [
       participantCount,
       contactInfo = {},
       notes,
-      deductPoints = false
+      deductPoints = false,
+      selectedSessionIds
     } = req.body;
 
     const activity = await Activity.findById(activityId);
@@ -1704,44 +1763,6 @@ router.post('/:id/admin/registrations', [
     const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ message: '用戶不存在' });
-    }
-
-    const existingRegistration = await ActivityRegistration.findOne({
-      activity: activityId,
-      user: userId
-    });
-
-    if (existingRegistration && existingRegistration.status === 'registered') {
-      return res.status(400).json({ message: '該用戶已是此活動的參加者' });
-    }
-
-    const currentRegistrations = await ActivityRegistration.find({
-      activity: activityId,
-      status: 'registered'
-    });
-
-    const totalRegistered = currentRegistrations.reduce((sum, reg) => sum + reg.participantCount, 0);
-    const availableSpots = activity.maxParticipants - totalRegistered;
-
-    if (participantCount > availableSpots) {
-      return res.status(400).json({
-        message: `人數已到上限，剩餘名額：${availableSpots}人`
-      });
-    }
-
-    const totalCost = activity.price * participantCount;
-
-    let userBalance = null;
-    if (deductPoints) {
-      userBalance = await UserBalance.findOne({ user: userId });
-      if (!userBalance || userBalance.balance < totalCost) {
-        return res.status(400).json({ message: '用戶積分不足，無法扣除積分' });
-      }
-      await userBalance.deductBalance(
-        totalCost,
-        `活動報名 - ${activity.title}（管理員手動添加）`,
-        null
-      );
     }
 
     const finalEmail = contactInfo.email || user.email;
@@ -1755,10 +1776,130 @@ router.post('/:id/admin/registrations', [
       return res.status(400).json({ message: '請提供聯絡電話' });
     }
 
+    const multi = isMultiSession(activity);
+
+    const existingRegistration = await ActivityRegistration.findOne({
+      activity: activityId,
+      user: userId
+    });
+
+    // 多分堂：學員已報名時，新選嘅堂併入原報名（人數沿用原報名）
+    const isMultiAppend =
+      multi && existingRegistration && existingRegistration.status === 'registered';
+
+    if (!multi && existingRegistration && existingRegistration.status === 'registered') {
+      return res.status(400).json({ message: '該用戶已是此活動的參加者' });
+    }
+
+    const effectiveCount = isMultiAppend
+      ? Number(existingRegistration.participantCount) || participantCount
+      : participantCount;
+
+    let chargeNow = 0;
+    let addedSessionIds = [];
+    let newCharges = [];
+
+    if (multi) {
+      const uniqueIds = [
+        ...new Set((Array.isArray(selectedSessionIds) ? selectedSessionIds : []).map(String))
+      ];
+      if (!uniqueIds.length) {
+        return res.status(400).json({ message: '請至少選擇一堂課' });
+      }
+
+      const prevSet = new Set(
+        isMultiAppend ? (existingRegistration.selectedSessionIds || []).map(String) : []
+      );
+      addedSessionIds = uniqueIds.filter((id) => !prevSet.has(id));
+      if (!addedSessionIds.length) {
+        return res.status(400).json({ message: '該學員已報所選課堂' });
+      }
+
+      const activeRegs = await ActivityRegistration.find({
+        activity: activityId,
+        status: 'registered'
+      }).select('participantCount selectedSessionIds status');
+      const summaryById = new Map(
+        buildSessionSummaries(activity, activeRegs).map((s) => [s._id, s])
+      );
+
+      for (const sid of addedSessionIds) {
+        const session = summaryById.get(sid);
+        if (!session) {
+          return res.status(400).json({ message: '所選課堂無效' });
+        }
+        if (session.status === 'cancelled') {
+          return res.status(400).json({ message: `${formatSessionLabel(session)} 已取消，請重新選擇` });
+        }
+        const remaining = Number(session.maxParticipants) - Number(session.currentParticipants);
+        if (effectiveCount > remaining) {
+          return res.status(400).json({
+            message: `${formatSessionLabel(session)} 名額不足（剩餘 ${Math.max(0, remaining)} 人）`
+          });
+        }
+      }
+
+      // 唔扣積分嘅堂記 0，取消課堂時先唔會退積分俾學員
+      const perSession = deductPoints ? sessionUnitPrice(activity) * effectiveCount : 0;
+      newCharges = addedSessionIds.map((sid) => ({
+        sessionId: sid,
+        amount: perSession,
+        refunded: false
+      }));
+      chargeNow = perSession * addedSessionIds.length;
+    } else {
+      const currentRegistrations = await ActivityRegistration.find({
+        activity: activityId,
+        status: 'registered'
+      });
+
+      const totalRegistered = currentRegistrations.reduce((sum, reg) => sum + reg.participantCount, 0);
+      const availableSpots = activity.maxParticipants - totalRegistered;
+
+      if (participantCount > availableSpots) {
+        return res.status(400).json({
+          message: `人數已到上限，剩餘名額：${availableSpots}人`
+        });
+      }
+
+      chargeNow = deductPoints ? activity.price * participantCount : 0;
+    }
+
+    if (chargeNow > 0) {
+      const userBalance = await UserBalance.findOne({ user: userId });
+      if (!userBalance || userBalance.balance < chargeNow) {
+        return res.status(400).json({ message: '用戶積分不足，無法扣除積分' });
+      }
+      await userBalance.deductBalance(
+        chargeNow,
+        `${isMultiAppend ? '活動加堂' : '活動報名'} - ${activity.title}（管理員手動添加）`,
+        null
+      );
+    }
+
+    const singleTotalCost = activity.price * participantCount;
+
     let registration;
-    if (existingRegistration && existingRegistration.status !== 'registered') {
+    if (isMultiAppend) {
+      existingRegistration.selectedSessionIds = [
+        ...(existingRegistration.selectedSessionIds || []),
+        ...addedSessionIds
+      ];
+      existingRegistration.sessionCharges = [
+        ...(existingRegistration.sessionCharges || []),
+        ...newCharges
+      ];
+      existingRegistration.totalCost = existingRegistration.sessionCharges
+        .filter((c) => !c.refunded)
+        .reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+      if (deductPoints) existingRegistration.paymentStatus = 'paid';
+      if (notes) existingRegistration.notes = notes;
+      registration = await existingRegistration.save();
+    } else if (existingRegistration && existingRegistration.status !== 'registered') {
       existingRegistration.participantCount = participantCount;
-      existingRegistration.totalCost = totalCost;
+      existingRegistration.totalCost = multi ? chargeNow : singleTotalCost;
+      existingRegistration.selectedSessionIds = multi ? addedSessionIds : [];
+      existingRegistration.sessionCharges = multi ? newCharges : [];
       existingRegistration.contactInfo = {
         email: finalEmail,
         phone: finalPhone
@@ -1774,7 +1915,9 @@ router.post('/:id/admin/registrations', [
         activity: activityId,
         user: userId,
         participantCount,
-        totalCost,
+        totalCost: multi ? chargeNow : singleTotalCost,
+        selectedSessionIds: multi ? addedSessionIds : [],
+        sessionCharges: multi ? newCharges : [],
         contactInfo: {
           email: finalEmail,
           phone: finalPhone
@@ -1786,7 +1929,10 @@ router.post('/:id/admin/registrations', [
       await registration.save();
     }
 
-    const updatedTotal = await recalcActivityParticipantCount(activityId);
+    const updatedTotal = await refreshActivityParticipantTotals(activity);
+    if (multi) {
+      await maybeConfirmSessionsAfterRegistration(activityId, addedSessionIds);
+    }
     const availableAfter = Math.max(0, activity.maxParticipants - updatedTotal);
 
   // 發送報名確認電郵
@@ -1794,13 +1940,14 @@ router.post('/:id/admin/registrations', [
     const activityData = activity.toObject ? activity.toObject() : activity;
     const registrationData = {
       _id: registration._id,
-      participantCount,
-      totalCost,
+      participantCount: registration.participantCount,
+      totalCost: registration.totalCost,
       contactInfo: {
         email: finalEmail,
         phone: finalPhone
       },
       notes: registration.notes,
+      selectedSessionIds: registration.selectedSessionIds,
       createdAt: registration.createdAt
     };
 
@@ -1819,8 +1966,10 @@ router.post('/:id/admin/registrations', [
 
     await registration.populate('user', 'name email phone');
 
-    res.status(201).json({
-      message: '已新增活動參加者',
+    res.status(isMultiAppend ? 200 : 201).json({
+      message: isMultiAppend
+        ? `已為學員加入 ${addedSessionIds.length} 堂${chargeNow > 0 ? `（扣除 ${chargeNow} 積分）` : ''}`
+        : `已新增活動參加者${chargeNow > 0 ? `（扣除 ${chargeNow} 積分）` : ''}`,
       registration: {
         _id: registration._id,
         user: registration.user,
@@ -1830,6 +1979,12 @@ router.post('/:id/admin/registrations', [
         paymentStatus: registration.paymentStatus,
         contactInfo: registration.contactInfo,
         notes: registration.notes,
+        selectedSessionIds: (registration.selectedSessionIds || []).map(String),
+        sessionCharges: (registration.sessionCharges || []).map((c) => ({
+          sessionId: String(c.sessionId),
+          amount: c.amount,
+          refunded: Boolean(c.refunded)
+        })),
         createdAt: registration.createdAt,
         updatedAt: registration.updatedAt
       },
@@ -1883,8 +2038,17 @@ router.patch('/:activityId/admin/registrations/:registrationId/cancel', [
       return res.status(400).json({ message: '該報名記錄已處理' });
     }
 
+    const multi = isMultiSession(activity);
+    // 多分堂：只退未退款嘅堂（已取消課堂嘅錢早已退回）
+    const unrefundedCharges = multi
+      ? (registration.sessionCharges || []).filter((c) => !c.refunded)
+      : [];
+    const refundableAmount = multi
+      ? unrefundedCharges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+      : registration.totalCost;
+
     let refundedAmount = 0;
-    if (refundPoints && registration.paymentStatus === 'paid') {
+    if (refundPoints && registration.paymentStatus === 'paid' && refundableAmount > 0) {
       const registrationUserId = registration.user?._id || registration.user;
       if (!registrationUserId) {
         return res.status(400).json({ message: '找不到用戶，無法退款' });
@@ -1895,12 +2059,19 @@ router.patch('/:activityId/admin/registrations/:registrationId/cancel', [
         userBalance = new UserBalance({ user: registrationUserId });
       }
       await userBalance.refund(
-        registration.totalCost,
+        refundableAmount,
         `活動報名退款 - ${activity.title}`,
         null
       );
+      if (multi) {
+        const now = new Date();
+        for (const charge of unrefundedCharges) {
+          charge.refunded = true;
+          charge.refundedAt = now;
+        }
+      }
       registration.paymentStatus = 'refunded';
-      refundedAmount = registration.totalCost;
+      refundedAmount = refundableAmount;
     }
 
     registration.status = 'cancelled';
@@ -1908,7 +2079,7 @@ router.patch('/:activityId/admin/registrations/:registrationId/cancel', [
     registration.cancellationReason = reason || '管理員手動移除';
     await registration.save();
 
-    const updatedTotal = await recalcActivityParticipantCount(activityId);
+    const updatedTotal = await refreshActivityParticipantTotals(activity);
     const availableAfter = Math.max(0, activity.maxParticipants - updatedTotal);
 
     res.json({

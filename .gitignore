@@ -120,3 +120,6 @@ uploads/**/*.jpeg
 uploads/**/*.png
 uploads/**/*.gif
 uploads/**/*.webp
+
+# NEX API spec (local reference only)
+openapi.bundle.yaml

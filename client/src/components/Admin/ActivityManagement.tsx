@@ -98,11 +98,52 @@ interface ActivityRegistration {
     phone: string;
   };
   notes?: string;
+  selectedSessionIds?: string[];
+  sessionCharges?: Array<{
+    sessionId: string;
+    amount: number;
+    refunded: boolean;
+  }>;
   createdAt: string;
   updatedAt: string;
   cancelledAt?: string;
   cancellationReason?: string;
 }
+
+interface ParticipantSession {
+  _id: string;
+  startAt: string;
+  endAt: string;
+  maxParticipants: number;
+  minToConfirm: number;
+  currentParticipants: number;
+  status: 'open' | 'confirmed' | 'cancelled';
+}
+
+const SESSION_STATUS_LABEL: Record<ParticipantSession['status'], string> = {
+  open: '未成團',
+  confirmed: '已成團',
+  cancelled: '已取消',
+};
+
+const formatSessionRange = (startAt: string, endAt: string) => {
+  const start = new Date(startAt);
+  const end = new Date(endAt);
+  const date = start.toLocaleDateString('zh-HK', {
+    timeZone: 'Asia/Hong_Kong',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+  });
+  const time = (d: Date) =>
+    d.toLocaleTimeString('zh-HK', {
+      timeZone: 'Asia/Hong_Kong',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+  return `${date} ${time(start)}–${time(end)}`;
+};
 
 interface AutocompleteUser {
   _id: string;
@@ -145,6 +186,8 @@ const ActivityManagement: React.FC = () => {
   const [participantsLoading, setParticipantsLoading] = useState(false);
   const [participants, setParticipants] = useState<ActivityRegistration[]>([]);
   const [participantsStats, setParticipantsStats] = useState<ParticipantStats>({ ...defaultParticipantStats });
+  const [participantSessions, setParticipantSessions] = useState<ParticipantSession[]>([]);
+  const [participantUnitPrice, setParticipantUnitPrice] = useState<number | null>(null);
   const [selectedParticipantActivity, setSelectedParticipantActivity] = useState<Activity | null>(null);
   const [selectedUserForAdd, setSelectedUserForAdd] = useState<AutocompleteUser | null>(null);
   const [addParticipantForm, setAddParticipantForm] = useState<{
@@ -153,17 +196,23 @@ const ActivityManagement: React.FC = () => {
     contactPhone: string;
     notes: string;
     deductPoints: boolean;
+    selectedSessionIds: string[];
   }>({
     participantCount: 1,
     contactEmail: '',
     contactPhone: '',
     notes: '',
-    deductPoints: false
+    deductPoints: false,
+    selectedSessionIds: []
   });
   const [addingParticipant, setAddingParticipant] = useState(false);
   const [removingParticipantId, setRemovingParticipantId] = useState<string | null>(null);
   const [sendingReminderId, setSendingReminderId] = useState<string | null>(null);
   const [sendingBatchReminders, setSendingBatchReminders] = useState(false);
+  const [assigningSessionId, setAssigningSessionId] = useState<string | null>(null);
+  const [sessionAssignUser, setSessionAssignUser] = useState<AutocompleteUser | null>(null);
+  const [sessionAssignDeduct, setSessionAssignDeduct] = useState(false);
+  const [sessionAssigning, setSessionAssigning] = useState(false);
 
   // 表單狀態
   const [formData, setFormData] = useState({
@@ -854,7 +903,8 @@ const ActivityManagement: React.FC = () => {
       contactEmail: '',
       contactPhone: '',
       notes: '',
-      deductPoints: false
+      deductPoints: false,
+      selectedSessionIds: []
     });
   };
 
@@ -887,12 +937,16 @@ const ActivityManagement: React.FC = () => {
       }
 
       setParticipants((data.registrations || []) as ActivityRegistration[]);
+      setParticipantSessions((data.sessions || []) as ParticipantSession[]);
+      setParticipantUnitPrice(typeof data.pricePerSession === 'number' ? data.pricePerSession : null);
       setParticipantsStats(data.stats ? { ...defaultParticipantStats, ...data.stats } : { ...defaultParticipantStats });
       updateActivityParticipantCountInList(activityId, data.stats?.totalRegistered ?? 0);
     } catch (error) {
       console.error('獲取活動參加者失敗:', error);
       alert((error as Error).message || '獲取活動參加者失敗');
       setParticipants([]);
+      setParticipantSessions([]);
+      setParticipantUnitPrice(null);
       setParticipantsStats({ ...defaultParticipantStats });
     } finally {
       setParticipantsLoading(false);
@@ -910,9 +964,93 @@ const ActivityManagement: React.FC = () => {
     setShowParticipantsModal(false);
     setSelectedParticipantActivity(null);
     setParticipants([]);
+    setParticipantSessions([]);
+    setParticipantUnitPrice(null);
     setParticipantsStats({ ...defaultParticipantStats });
     resetAddParticipantForm();
+    setAssigningSessionId(null);
+    setSessionAssignUser(null);
   };
+
+  const toggleAddSession = (sessionId: string) => {
+    setAddParticipantForm(prev => ({
+      ...prev,
+      selectedSessionIds: prev.selectedSessionIds.includes(sessionId)
+        ? prev.selectedSessionIds.filter(id => id !== sessionId)
+        : [...prev.selectedSessionIds, sessionId]
+    }));
+  };
+
+  const openSessionAssign = (sessionId: string) => {
+    setAssigningSessionId(sessionId);
+    setSessionAssignUser(null);
+    setSessionAssignDeduct(false);
+  };
+
+  const closeSessionAssign = () => {
+    setAssigningSessionId(null);
+    setSessionAssignUser(null);
+    setSessionAssignDeduct(false);
+  };
+
+  const handleAssignToSession = async (sessionId: string) => {
+    if (!selectedParticipantActivity || !sessionAssignUser) return;
+    const existingReg = participants.find(
+      reg => reg.status === 'registered' && reg.user?._id === sessionAssignUser._id
+    );
+    if (existingReg?.selectedSessionIds?.includes(sessionId)) {
+      alert('此學員已報呢堂');
+      return;
+    }
+    const email = existingReg?.contactInfo?.email || sessionAssignUser.email;
+    const phone = existingReg?.contactInfo?.phone || sessionAssignUser.phone;
+    if (!email || !phone) {
+      alert('此學員未有電郵或電話，請用下面「新增參加者」表格填寫聯絡資料');
+      return;
+    }
+
+    try {
+      setSessionAssigning(true);
+      const response = await fetch(`${apiBaseUrl}/activities/${selectedParticipantActivity._id}/admin/registrations`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          userId: sessionAssignUser._id,
+          participantCount: existingReg?.participantCount || 1,
+          contactInfo: { email, phone },
+          deductPoints: sessionAssignDeduct,
+          selectedSessionIds: [sessionId]
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || '加入課堂失敗');
+      }
+      closeSessionAssign();
+      await fetchActivityRegistrations(selectedParticipantActivity._id);
+    } catch (error) {
+      console.error('加入課堂失敗:', error);
+      alert((error as Error).message || '加入課堂失敗');
+    } finally {
+      setSessionAssigning(false);
+    }
+  };
+
+  const isMultiSessionParticipants = participantSessions.length > 0;
+  const existingRegForAdd = selectedUserForAdd
+    ? participants.find(
+        reg => reg.status === 'registered' && reg.user?._id === selectedUserForAdd._id
+      ) || null
+    : null;
+  const bookedSessionIdsForAdd = new Set(existingRegForAdd?.selectedSessionIds || []);
+  const addEffectiveCount = existingRegForAdd
+    ? existingRegForAdd.participantCount
+    : Number(addParticipantForm.participantCount || 0);
+  const addSessionCost =
+    (participantUnitPrice ?? 0) * addEffectiveCount * addParticipantForm.selectedSessionIds.length;
 
   const handleSelectUserForAdd = (user: AutocompleteUser | null) => {
     setSelectedUserForAdd(user);
@@ -920,13 +1058,15 @@ const ActivityManagement: React.FC = () => {
       setAddParticipantForm(prev => ({
         ...prev,
         contactEmail: user.email || '',
-        contactPhone: user.phone || ''
+        contactPhone: user.phone || '',
+        selectedSessionIds: []
       }));
     } else {
       setAddParticipantForm(prev => ({
         ...prev,
         contactEmail: '',
-        contactPhone: ''
+        contactPhone: '',
+        selectedSessionIds: []
       }));
     }
   };
@@ -954,6 +1094,10 @@ const ActivityManagement: React.FC = () => {
       alert('請提供聯絡電話');
       return;
     }
+    if (isMultiSessionParticipants && addParticipantForm.selectedSessionIds.length === 0) {
+      alert('請至少選擇一堂課');
+      return;
+    }
 
     try {
       setAddingParticipant(true);
@@ -971,7 +1115,10 @@ const ActivityManagement: React.FC = () => {
             phone: addParticipantForm.contactPhone
           },
           notes: addParticipantForm.notes,
-          deductPoints: addParticipantForm.deductPoints
+          deductPoints: addParticipantForm.deductPoints,
+          ...(isMultiSessionParticipants
+            ? { selectedSessionIds: addParticipantForm.selectedSessionIds }
+            : {})
         })
       });
 
@@ -980,13 +1127,9 @@ const ActivityManagement: React.FC = () => {
         throw new Error(data.message || '新增參加者失敗');
       }
 
-      setParticipants(prev => [data.registration as ActivityRegistration, ...prev]);
-      setParticipantsStats(data.stats ? { ...defaultParticipantStats, ...data.stats } : { ...defaultParticipantStats });
-      updateActivityParticipantCountInList(
-        selectedParticipantActivity._id,
-        data.stats?.totalRegistered ?? selectedParticipantActivity.currentParticipants
-      );
       resetAddParticipantForm();
+      await fetchActivityRegistrations(selectedParticipantActivity._id);
+      if (data.message) alert(data.message);
     } catch (error) {
       console.error('新增活動參加者失敗:', error);
       alert((error as Error).message || '新增活動參加者失敗');
@@ -1025,15 +1168,10 @@ const ActivityManagement: React.FC = () => {
         throw new Error(data.message || '移除參加者失敗');
       }
 
-      const updatedRegistration = data.registration as Partial<ActivityRegistration>;
-      setParticipants(prev => prev.map(reg =>
-        reg._id === registrationId ? { ...reg, ...updatedRegistration } : reg
-      ));
-      setParticipantsStats(data.stats ? { ...defaultParticipantStats, ...data.stats } : { ...defaultParticipantStats });
-      updateActivityParticipantCountInList(
-        selectedParticipantActivity._id,
-        data.stats?.totalRegistered ?? selectedParticipantActivity.currentParticipants
-      );
+      await fetchActivityRegistrations(selectedParticipantActivity._id);
+      if (data.stats?.refundedAmount > 0) {
+        alert(`已退還 ${data.stats.refundedAmount} 積分`);
+      }
     } catch (error) {
       console.error('移除活動參加者失敗:', error);
       alert((error as Error).message || '移除活動參加者失敗');
@@ -1472,7 +1610,9 @@ const ActivityManagement: React.FC = () => {
                     管理參加者 - {selectedParticipantActivity.title}
                   </h3>
                   <p className="text-sm text-gray-500 mt-1">
-                    已報名 {participantsStats.totalRegistered}/{participantsStats.maxParticipants} 人，剩餘 {participantsStats.availableSpots} 個名額
+                    {isMultiSessionParticipants
+                      ? `多分堂課程 · 共 ${participantSessions.length} 堂 · 已報名 ${participantsStats.totalRegistered} 人${participantUnitPrice != null ? ` · 每堂 ${participantUnitPrice} 積分／人` : ''}`
+                      : `已報名 ${participantsStats.totalRegistered}/${participantsStats.maxParticipants} 人，剩餘 ${participantsStats.availableSpots} 個名額`}
                   </p>
                 </div>
                 <button
@@ -1483,8 +1623,140 @@ const ActivityManagement: React.FC = () => {
                 </button>
               </div>
 
+              {isMultiSessionParticipants && (
+                <div className="mb-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                    <h4 className="text-sm font-semibold text-gray-700">按堂名單</h4>
+                    <span className="text-xs text-gray-500">
+                      {participantSessions.filter(s => s.status !== 'cancelled' && s.currentParticipants === 0).length} 堂未有學員
+                    </span>
+                  </div>
+                  {participantsLoading ? (
+                    <div className="py-6 text-center text-gray-500 text-sm">載入中...</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {participantSessions.map(session => {
+                        const students = participants.filter(
+                          reg => reg.status === 'registered' && (reg.selectedSessionIds || []).includes(session._id)
+                        );
+                        const isCancelled = session.status === 'cancelled';
+                        const isEmpty = !isCancelled && students.length === 0;
+                        const remaining = session.maxParticipants - session.currentParticipants;
+                        const isAssigning = assigningSessionId === session._id;
+                        return (
+                          <div
+                            key={session._id}
+                            className={`rounded-lg border px-4 py-3 ${
+                              isCancelled
+                                ? 'border-gray-200 bg-gray-50 opacity-60'
+                                : isEmpty
+                                  ? 'border-red-200 bg-red-50'
+                                  : 'border-gray-200 bg-white'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-gray-900">
+                                {formatSessionRange(session.startAt, session.endAt)}
+                              </span>
+                              <span className={`text-xs ${isEmpty ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
+                                {session.currentParticipants}/{session.maxParticipants} 人（成團 {session.minToConfirm} 人）
+                              </span>
+                              <span className={`text-xs px-2 py-0.5 rounded-full ${
+                                session.status === 'confirmed'
+                                  ? 'bg-green-100 text-green-700'
+                                  : isCancelled
+                                    ? 'bg-red-100 text-red-700'
+                                    : 'bg-gray-100 text-gray-600'
+                              }`}>
+                                {SESSION_STATUS_LABEL[session.status]}
+                              </span>
+                              {!isCancelled && remaining > 0 && !isAssigning && (
+                                <button
+                                  type="button"
+                                  onClick={() => openSessionAssign(session._id)}
+                                  className="ml-auto inline-flex items-center gap-1 px-3 py-1 text-xs rounded-lg border border-primary-300 text-primary-600 hover:bg-primary-50"
+                                >
+                                  <UserPlusIcon className="h-4 w-4" />
+                                  加學員
+                                </button>
+                              )}
+                              {!isCancelled && remaining <= 0 && (
+                                <span className="ml-auto text-xs text-gray-400">已滿</span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {students.length === 0 ? (
+                                <span className={`text-xs ${isEmpty ? 'text-red-500' : 'text-gray-400'}`}>暫無學員</span>
+                              ) : (
+                                students.map(reg => (
+                                  <span
+                                    key={reg._id}
+                                    className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700"
+                                  >
+                                    {reg.user?.name || '未知用戶'}
+                                    {reg.participantCount > 1 ? ` ×${reg.participantCount}` : ''}
+                                  </span>
+                                ))
+                              )}
+                            </div>
+
+                            {isAssigning && (
+                              <div className="mt-3 border-t border-gray-200 pt-3 space-y-3">
+                                <UserAutocomplete
+                                  value={sessionAssignUser ? sessionAssignUser._id : ''}
+                                  onChange={(user: AutocompleteUser | null) => setSessionAssignUser(user)}
+                                  placeholder="輸入姓名或電郵搜尋學員"
+                                />
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <label className="flex items-center gap-2 text-sm text-gray-600">
+                                    <input
+                                      type="checkbox"
+                                      checked={sessionAssignDeduct}
+                                      onChange={(e) => setSessionAssignDeduct(e.target.checked)}
+                                      className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                    />
+                                    <span>
+                                      扣除用戶積分
+                                      {participantUnitPrice != null && ` · ${participantUnitPrice} 積分／人`}
+                                    </span>
+                                  </label>
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={closeSessionAssign}
+                                      className="px-3 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50"
+                                    >
+                                      取消
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAssignToSession(session._id)}
+                                      disabled={!sessionAssignUser || sessionAssigning}
+                                      className={`px-3 py-1.5 text-sm rounded-lg font-medium ${
+                                        !sessionAssignUser || sessionAssigning
+                                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                                          : 'bg-primary-600 text-white hover:bg-primary-700'
+                                      }`}
+                                    >
+                                      {sessionAssigning ? '加入中...' : '加入呢堂'}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6">
-                <h4 className="text-sm font-semibold text-gray-700 mb-3">新增參加者</h4>
+                <h4 className="text-sm font-semibold text-gray-700 mb-3">
+                  {isMultiSessionParticipants ? '新增參加者（一次揀多堂）' : '新增參加者'}
+                </h4>
                 <div className="space-y-4">
                   <UserAutocomplete
                     value={selectedUserForAdd ? selectedUserForAdd._id : ''}
@@ -1494,10 +1766,16 @@ const ActivityManagement: React.FC = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm text-gray-600 mb-1">參加人數</label>
+                      {existingRegForAdd && isMultiSessionParticipants && (
+                        <p className="text-xs text-amber-600 mb-1">
+                          此學員已報名（{existingRegForAdd.participantCount} 人），新選課堂會加入原報名並沿用原人數
+                        </p>
+                      )}
                       <input
                         type="number"
                         min={1}
                         max={10}
+                        disabled={Boolean(existingRegForAdd && isMultiSessionParticipants)}
                         value={addParticipantForm.participantCount === '' ? '' : addParticipantForm.participantCount}
                         onChange={(e) => {
                           const rawValue = e.target.value;
@@ -1561,6 +1839,50 @@ const ActivityManagement: React.FC = () => {
                       />
                     </div>
                   </div>
+                  {isMultiSessionParticipants && (
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-2">選擇課堂（可多選）</label>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {participantSessions.map(session => {
+                          const alreadyBooked = bookedSessionIdsForAdd.has(session._id);
+                          const remaining = session.maxParticipants - session.currentParticipants;
+                          const isCancelled = session.status === 'cancelled';
+                          const isFull = addEffectiveCount > remaining;
+                          const disabled = alreadyBooked || isCancelled || isFull;
+                          const checked = alreadyBooked || addParticipantForm.selectedSessionIds.includes(session._id);
+                          return (
+                            <label
+                              key={session._id}
+                              className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm ${
+                                disabled
+                                  ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                                  : checked
+                                    ? 'border-primary-400 bg-primary-50 text-gray-800 cursor-pointer'
+                                    : 'border-gray-200 bg-white text-gray-700 cursor-pointer hover:border-primary-300'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                className="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                checked={checked}
+                                disabled={disabled}
+                                onChange={() => toggleAddSession(session._id)}
+                              />
+                              <span className="flex-1">
+                                <span className="block font-medium">
+                                  {formatSessionRange(session.startAt, session.endAt)}
+                                </span>
+                                <span className="block text-xs">
+                                  {session.currentParticipants}/{session.maxParticipants} 人 · {SESSION_STATUS_LABEL[session.status]}
+                                  {alreadyBooked ? ' · 已報' : isCancelled ? '' : isFull ? ' · 名額不足' : ''}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <label className="flex items-center space-x-2 text-sm text-gray-600">
                       <input
@@ -1572,7 +1894,14 @@ const ActivityManagement: React.FC = () => {
                         }))}
                         className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                       />
-                      <span>扣除用戶積分（若勾選，將立即扣除）</span>
+                      <span>
+                        扣除用戶積分（若勾選，將立即扣除）
+                        {isMultiSessionParticipants && addParticipantForm.selectedSessionIds.length > 0 && (
+                          <span className="ml-1 text-gray-500">
+                            · {addParticipantForm.selectedSessionIds.length} 堂 × {addEffectiveCount} 人 ＝ {addSessionCost} 積分
+                          </span>
+                        )}
+                      </span>
                     </label>
                     <button
                       onClick={handleAddParticipant}
@@ -1580,13 +1909,15 @@ const ActivityManagement: React.FC = () => {
                         addingParticipant ||
                         !selectedUserForAdd ||
                         addParticipantForm.participantCount === '' ||
-                        Number(addParticipantForm.participantCount || 0) < 1
+                        Number(addParticipantForm.participantCount || 0) < 1 ||
+                        (isMultiSessionParticipants && addParticipantForm.selectedSessionIds.length === 0)
                       }
                       className={`px-4 py-2 rounded-lg text-sm font-medium ${
                         addingParticipant ||
                         !selectedUserForAdd ||
                         addParticipantForm.participantCount === '' ||
-                        Number(addParticipantForm.participantCount || 0) < 1
+                        Number(addParticipantForm.participantCount || 0) < 1 ||
+                        (isMultiSessionParticipants && addParticipantForm.selectedSessionIds.length === 0)
                           ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
                           : 'bg-primary-600 text-white hover:bg-primary-700'
                       }`}
@@ -1654,6 +1985,32 @@ const ActivityManagement: React.FC = () => {
                           <p className="text-sm text-gray-600">
                             人數 {reg.participantCount} 人 · 總費用 {reg.totalCost} 積分
                           </p>
+                          {isMultiSessionParticipants && (reg.selectedSessionIds || []).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {participantSessions
+                                .filter(session => (reg.selectedSessionIds || []).includes(session._id))
+                                .map(session => {
+                                  const charge = (reg.sessionCharges || []).find(c => c.sessionId === session._id);
+                                  const cancelled = session.status === 'cancelled';
+                                  const unpaid =
+                                    (participantUnitPrice ?? 0) > 0 && charge && !charge.refunded && charge.amount === 0;
+                                  return (
+                                    <span
+                                      key={session._id}
+                                      className={`text-xs px-2 py-0.5 rounded border ${
+                                        cancelled
+                                          ? 'border-gray-200 text-gray-400 line-through'
+                                          : 'border-primary-200 bg-primary-50 text-primary-700'
+                                      }`}
+                                    >
+                                      {formatSessionRange(session.startAt, session.endAt)}
+                                      {unpaid && !cancelled ? '（未扣積分）' : ''}
+                                      {charge?.refunded ? '（已退款）' : ''}
+                                    </span>
+                                  );
+                                })}
+                            </div>
+                          )}
                           <p className="text-xs text-gray-500">
                             聯絡：{reg.contactInfo?.email} / {reg.contactInfo?.phone}
                           </p>
