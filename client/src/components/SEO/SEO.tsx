@@ -1,5 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useLocation } from 'react-router-dom';
 
 interface SEOProps {
   title?: string;
@@ -17,14 +18,16 @@ const SEO: React.FC<SEOProps> = ({
   description = 'Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！',
   keywords = '匹克球,香港匹克球,匹克球場地,匹克球租場,智能匹克球室,無人匹克球室,24小時匹克球,荔枝角匹克球,匹克球預約,匹克球場地租用',
   image = '/logo512.png',
-  url = 'https://picklevibes.hk',
+  url,
   type = 'website',
   noindex = false,
   structuredData
 }) => {
-  const fullTitle = title.includes('Picklevibes') ? title : `${title} | Picklevibes`;
+  const { pathname } = useLocation();
+  const pageUrl = url ?? pathname;
+  const fullTitle = /picklevibes/i.test(title) ? title : `${title} | Picklevibes`;
   const fullImageUrl = image.startsWith('http') ? image : `https://picklevibes.hk${image}`;
-  const fullUrl = url.startsWith('http') ? url : `https://picklevibes.hk${url}`;
+  const fullUrl = pageUrl.startsWith('http') ? pageUrl : `https://picklevibes.hk${pageUrl}`;
 
   const defaultStructuredData = {
     '@context': 'https://schema.org',
@@ -32,7 +35,7 @@ const SEO: React.FC<SEOProps> = ({
     name: 'Picklevibes',
     description: 'Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。',
     url: 'https://picklevibes.hk',
-    telephone: '+852 5600 4956',
+    telephone: '+852 6190 2761',
     email: 'info@picklevibes.hk',
     address: {
       '@type': 'PostalAddress',
@@ -86,7 +89,7 @@ const SEO: React.FC<SEOProps> = ({
       <meta property="og:url" content={fullUrl} />
       <meta property="og:image" content={fullImageUrl} />
       <meta property="og:site_name" content="Picklevibes" />
-      <meta property="og:locale" content="zh_TW" />
+      <meta property="og:locale" content="zh_HK" />
 
       {/* Twitter Card Meta Tags */}
       <meta name="twitter:card" content="summary_large_image" />

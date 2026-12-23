@@ -3,31 +3,27 @@ import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import SEO from '../components/SEO/SEO';
+import siteSeo from '../seo/siteSeo.json';
 
 const FAQ: React.FC = () => {
   const { t } = useTranslation();
   const [openItems, setOpenItems] = useState<string[]>([]);
 
-  const faqData = useMemo(
-    () => [
-      {
-        categoryKey: 'membership',
-        itemIds: ['q1', 'q2', 'q3'],
-      },
-      {
-        categoryKey: 'credits',
-        itemIds: ['q4', 'q5', 'q6'],
-      },
-      {
-        categoryKey: 'cancel',
-        itemIds: ['q7', 'q8', 'q9'],
-      },
-      {
-        categoryKey: 'service',
-        itemIds: ['q10', 'q11'],
-      },
-    ],
-    []
+  const faqData = siteSeo.faqCategories;
+
+  const faqStructuredData = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqData.flatMap((category) =>
+        category.itemIds.map((itemId) => ({
+          '@type': 'Question',
+          name: t(`faqPage.items.${itemId}.q`),
+          acceptedAnswer: { '@type': 'Answer', text: t(`faqPage.items.${itemId}.a`) },
+        }))
+      ),
+    }),
+    [faqData, t]
   );
 
   const toggleItem = (itemId: string) => {
@@ -43,6 +39,7 @@ const FAQ: React.FC = () => {
         description={t('faqPage.seoDescription')}
         keywords="FAQ,pickleball,booking,Picklevibes"
         url="/faq"
+        structuredData={faqStructuredData}
       />
       <div className="min-h-screen bg-gray-50">
         <section className="py-20 bg-gradient-to-br from-blue-50 to-green-50">

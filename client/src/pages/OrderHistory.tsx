@@ -189,7 +189,8 @@ const OrderHistory: React.FC = () => {
 
     return (
       <ProtectedRoute>
-        <SEO 
+        <SEO
+          noindex
           title={`訂單詳情 - ${order.orderNumber} - PickleVibes`}
           description="查看訂單詳情"
         />
@@ -336,7 +337,8 @@ const OrderHistory: React.FC = () => {
 
   return (
     <ProtectedRoute>
-      <SEO 
+      <SEO
+        noindex
         title="訂單歷史 - PickleVibes"
         description="查看您的訂單記錄"
       />

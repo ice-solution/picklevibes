@@ -191,7 +191,8 @@ const Checkout: React.FC = () => {
 
   return (
     <ProtectedRoute>
-      <SEO 
+      <SEO
+        noindex
         title="結帳 - PickleVibes"
         description="完成您的訂單"
       />

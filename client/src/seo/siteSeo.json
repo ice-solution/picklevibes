@@ -1,0 +1,168 @@
+{
+  "siteUrl": "https://picklevibes.hk",
+  "siteName": "PickleVibes",
+  "defaultImage": "/logo512.png",
+  "phone": "+852 6190 2761",
+  "email": "info@picklevibes.hk",
+  "stores": [
+    {
+      "slug": "lai-chi-kok",
+      "path": "/stores/lai-chi-kok",
+      "name": "PickleVibes 荔枝角",
+      "district": "荔枝角",
+      "title": "荔枝角匹克球場｜24 小時室內冷氣場地預約 | PickleVibes",
+      "description": "PickleVibes 荔枝角分店：福源廣場 8 樓室內冷氣匹克球場，24 小時自助入場，設比賽場、訓練場及發球機單人場，網上即時預約。",
+      "address": "九龍荔枝角永康街37至39號福源廣場8樓B-D室",
+      "streetAddress": "永康街37至39號福源廣場8樓B-D室",
+      "addressLocality": "荔枝角",
+      "mtr": "港鐵荔枝角站",
+      "mtrExit": "C1",
+      "hours": "24 小時營業（需預約方可進場）",
+      "openingHours": "Mo-Su 00:00-23:59",
+      "geo": { "latitude": 22.338493, "longitude": 114.146919 },
+      "intro": "PickleVibes 荔枝角分店係 24 小時營業嘅室內匹克球場館，全場冷氣，夏天同落雨天都可以照打。採用自助入場同積分訂場制，網上揀好時段就可以入場。",
+      "courts": ["標準比賽場", "訓練場", "配備自動發球機嘅單人場"],
+      "facilities": ["全場冷氣", "淋浴設施", "球拍租借", "球類提供", "飲水機", "售賣機"],
+      "rackets": "有。場館提供球拍租借，VIP 會員可免費租借球拍；亦有運動裝備可供試用。"
+    },
+    {
+      "slug": "isquare",
+      "path": "/stores/isquare",
+      "name": "PickleVibes iSQUARE 尖沙咀",
+      "district": "尖沙咀",
+      "title": "尖沙咀匹克球場｜iSQUARE 國際廣場室內場地預約 | PickleVibes",
+      "description": "PickleVibes 尖沙咀 iSQUARE 分店：國際廣場 4 樓，共六個室內匹克球場，設 VIP 房、觀眾席及淋浴間，適合打波、團建及商業活動。",
+      "address": "九龍尖沙咀彌敦道63號國際廣場 iSQUARE 401室",
+      "streetAddress": "彌敦道63號國際廣場 iSQUARE 401室",
+      "addressLocality": "尖沙咀",
+      "mtr": "港鐵尖沙咀站",
+      "mtrExit": "H、R",
+      "hours": null,
+      "openingHours": null,
+      "geo": null,
+      "intro": "PickleVibes iSQUARE 分店位於尖沙咀國際廣場 4 樓，商場內交通方便。全館共六個球場，另有獨立 VIP 房同觀眾席，打波、練波、搞活動都啱。",
+      "courts": ["比賽場 x1", "標準場 x1", "VIP 單人比賽場 x1", "訓練場／發球機場 x3"],
+      "facilities": ["VIP 房（獨立空間 + 370 吋 LED Wall）", "三層觀眾席及休息區", "淋浴間", "丙烯酸塗層球場（非地膠）", "24 小時網上訂場系統"],
+      "rackets": "場館提供球拍租借，VIP 會員可免費租借球拍。"
+    }
+  ],
+  "faqCategories": [
+    { "categoryKey": "firstVisit", "itemIds": ["q12", "q13", "q14"] },
+    { "categoryKey": "membership", "itemIds": ["q1", "q2", "q3"] },
+    { "categoryKey": "credits", "itemIds": ["q4", "q5", "q6"] },
+    { "categoryKey": "cancel", "itemIds": ["q7", "q8", "q9"] },
+    { "categoryKey": "service", "itemIds": ["q10", "q11"] }
+  ],
+  "teamBuilding": {
+    "path": "/team-building",
+    "title": "匹克球團建及派對包場｜公司活動、生日聚會 | PickleVibes",
+    "description": "喺 PickleVibes 搞公司團建、生日派對同朋友聚會：室內冷氣匹克球場，新手都易上手，尖沙咀 iSQUARE 設 VIP 房及 370 吋 LED Wall，歡迎查詢包場。",
+    "h1": "匹克球團建・派對包場",
+    "intro": "匹克球規則簡單、場地細、節奏快，第一次玩都可以好快上手，好適合公司團建、生日派對同朋友聚會。PickleVibes 室內全冷氣，唔怕熱唔怕雨。",
+    "sections": [
+      {
+        "h2": "點解揀匹克球做團建？",
+        "list": [
+          "新手友善：規則簡單，第一次玩都好快上手",
+          "人人參與：雙打形式，唔同體能水平都玩得埋",
+          "室內冷氣：夏天同落雨天都唔受影響"
+        ]
+      },
+      {
+        "h2": "尖沙咀 iSQUARE：活動專用空間",
+        "list": [
+          "全館共六個球場，可同時容納多隊",
+          "獨立 VIP 房，配備 370 吋巨型 LED Wall，適合簡報、頒獎同商業活動",
+          "三層觀眾席及休息區、淋浴間"
+        ]
+      },
+      {
+        "h2": "荔枝角：24 小時彈性時段",
+        "list": [
+          "24 小時營業，下班後或深夜時段都可以預約",
+          "設比賽場、訓練場同發球機單人場"
+        ]
+      },
+      {
+        "h2": "點樣查詢包場？",
+        "paragraphs": [
+          "請話俾我哋知活動日期、人數同想用嘅分店，我哋會盡快回覆可用時段同安排。如需教練帶領或其他安排，查詢時一併提出即可。"
+        ]
+      }
+    ]
+  },
+  "pages": [
+    {
+      "path": "/",
+      "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+      "description": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+      "h1": "香港 24 小時智能匹克球室｜荔枝角・尖沙咀場地預約",
+      "intro": "PickleVibes 喺荔枝角同尖沙咀 iSQUARE 設有室內冷氣匹克球場，網上即時預約、自助入場，提供球拍租借、發球機訓練場、教練課程及團建包場。",
+      "priority": "1.0",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/courts",
+      "titleKey": "courtsPage.seoTitle",
+      "descriptionKey": "courtsPage.seoDescription",
+      "h1": "場地一覽與收費",
+      "intro": "揀選分店，睇各場地資訊、時段收費同 VIP 優惠價。收費按時段計算，以本頁顯示嘅最新價錢為準。",
+      "priority": "0.9",
+      "changefreq": "weekly"
+    },
+    {
+      "path": "/pricing",
+      "titleKey": "pricingPage.seoTitle",
+      "descriptionKey": "pricingPage.seoDescription",
+      "h1": "價格與會員方案",
+      "intro": "PickleVibes 採用積分制：HKD 1 = 1 積分，充值後按所選時段扣除積分。VIP 會員享場租 8 折及免費球拍租借。",
+      "priority": "0.9",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/faq",
+      "titleKey": "faqPage.seoTitle",
+      "descriptionKey": "faqPage.seoDescription",
+      "h1": "常見問題",
+      "faq": true,
+      "priority": "0.8",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/about",
+      "titleKey": "aboutPage.seoTitle",
+      "descriptionKey": "aboutPage.seoDescription",
+      "h1": "關於 PickleVibes",
+      "intro": "PickleVibes 係香港本地連鎖 24 小時智能匹克球室品牌，提供網上預約、自助入場、發球機練習場、教練課程及聯誼活動。",
+      "priority": "0.6",
+      "changefreq": "yearly"
+    },
+    {
+      "path": "/activities",
+      "titleKey": "activitiesPage.seoTitle",
+      "descriptionKey": "activitiesPage.seoDescription",
+      "h1": "活動中心",
+      "intro": "匹克球教練課程、新手班同聯誼活動，網上報名。",
+      "priority": "0.8",
+      "changefreq": "daily"
+    },
+    {
+      "path": "/vips",
+      "titleKey": "vipsPage.seoTitle",
+      "descriptionKey": "vipsPage.seoDescription",
+      "h1": "VIP 會員獎賞",
+      "intro": "儲值即享積分贈賞、場租折扣同優先預訂禮遇。",
+      "priority": "0.6",
+      "changefreq": "monthly"
+    },
+    {
+      "path": "/shop",
+      "title": "線上商店 - PickleVibes",
+      "description": "選購優質匹克球用品和裝備",
+      "h1": "線上商店",
+      "intro": "選購匹克球拍、球及其他用品。",
+      "priority": "0.5",
+      "changefreq": "weekly"
+    }
+  ]
+}

@@ -24,7 +24,7 @@ const resources = {
 function syncDocumentLang(lng?: string) {
   const resolved = resolveAppLanguage(lng || i18n.language);
   if (typeof document !== 'undefined') {
-    document.documentElement.lang = resolved === 'en-US' ? 'en' : 'zh-Hant';
+    document.documentElement.lang = resolved === 'en-US' ? 'en' : 'zh-HK';
   }
 }
 

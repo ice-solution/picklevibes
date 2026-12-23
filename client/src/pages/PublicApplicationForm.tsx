@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import SEO from '../components/SEO/SEO';
+import NotFound from './NotFound';
+
+const NOT_FOUND_MESSAGE = '找不到此申請表';
 
 type FormField = {
   fieldName: string;
@@ -79,7 +82,7 @@ const PublicApplicationForm: React.FC = () => {
             store: err.response.data.store || null,
           });
         } else if (err.response?.status === 404) {
-          setError('找不到此申請表');
+          setError(NOT_FOUND_MESSAGE);
         } else {
           setError(err.response?.data?.message || '載入失敗');
         }
@@ -122,6 +125,8 @@ const PublicApplicationForm: React.FC = () => {
       </div>
     );
   }
+
+  if (error === NOT_FOUND_MESSAGE) return <NotFound />;
 
   if (error) {
     return (

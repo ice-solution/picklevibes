@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircleIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
+import { trackEvent } from '../utils/analytics';
 
 const RechargeSuccess: React.FC = () => {
   const navigate = useNavigate();
@@ -22,9 +23,14 @@ const RechargeSuccess: React.FC = () => {
           const res = await axios.get('/recharge/confirm', {
             params: { recharge_id: rechargeId, ref },
           });
-          setSuccess(res.data.status === 'completed');
+          const completed = res.data.status === 'completed';
+          setSuccess(completed);
+          if (completed) {
+            trackEvent('recharge_complete', { provider, transaction_id: rechargeId }, rechargeId);
+          }
         } else if (sessionId) {
           setSuccess(true);
+          trackEvent('recharge_complete', { provider, transaction_id: sessionId }, sessionId);
         }
       } catch (error) {
         console.error('處理充值成功錯誤:', error);

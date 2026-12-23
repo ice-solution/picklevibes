@@ -185,7 +185,7 @@ const FoodOrderPage: React.FC = () => {
 
   return (
     <ProtectedRoute>
-      <SEO title="場內訂餐 - PickleVibes" description="預約時段內訂餐" />
+      <SEO noindex title="場內訂餐 - PickleVibes" description="預約時段內訂餐" />
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
           <div>

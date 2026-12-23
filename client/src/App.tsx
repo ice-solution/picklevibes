@@ -50,6 +50,9 @@ import PublicPaymentLinkSuccess from './pages/PublicPaymentLinkSuccess';
 import Courts from './pages/Courts';
 import Vips from './pages/Vips';
 import FoodOrder from './pages/FoodOrder';
+import StoreLanding from './pages/StoreLanding';
+import TeamBuilding from './pages/TeamBuilding';
+import NotFound from './pages/NotFound';
 import ProtectedRoute from './components/Auth/ProtectedRoute';
 import MaintenanceCheck from './components/Auth/MaintenanceCheck';
 import { ShopConfigProvider, useShopConfig } from './contexts/ShopConfigContext';
@@ -82,6 +85,8 @@ function AppLayout() {
                 <Route path="/vips" element={<Vips />} />
                 <Route path="/vlog/:id" element={<Vlog />} />
                 <Route path="/faq" element={<FAQ />} />
+                <Route path="/stores/:slug" element={<StoreLanding />} />
+                <Route path="/team-building" element={<TeamBuilding />} />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/terms" element={<Terms />} />
                 <Route 
@@ -260,7 +265,7 @@ function AppLayout() {
                 <Route path="/pay/:code" element={<PublicPaymentLink />} />
                 {/* 申請表公開頁：/:slug（須放在固定路由之後、catch-all 之前） */}
                 <Route path="/:slug" element={<PublicApplicationForm />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {!fullscreenAdmin && <Footer />}

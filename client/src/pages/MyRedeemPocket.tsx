@@ -112,7 +112,7 @@ const MyRedeemPocket: React.FC = () => {
 
   return (
     <ProtectedRoute>
-      <SEO title="我的兌換券 - PickleVibes" description="查看帳戶內的兌換券" />
+      <SEO noindex title="我的兌換券 - PickleVibes" description="查看帳戶內的兌換券" />
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <Link to="/balance" className="inline-flex items-center text-gray-600 hover:text-gray-900 mb-6">

@@ -141,7 +141,8 @@ const Cart: React.FC = () => {
 
   return (
     <ProtectedRoute>
-      <SEO 
+      <SEO
+        noindex
         title="購物車 - PickleVibes"
         description="查看您的購物車"
       />

@@ -1,0 +1,45 @@
+# PickleVibes 前端路由（取代 vhost <Directory> 內的 SPA rewrite）
+# - 預渲染頁面：/courts → courts.html（scripts/prerender-seo.js 生成）
+# - 已知 SPA 路由 → app.html
+# - 其他 → 真 404（404.html）
+
+Options -MultiViews
+DirectorySlash Off
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+
+RewriteEngine On
+RewriteBase /
+
+RewriteRule ^(api|socket\.io)(/|$) - [L]
+
+RewriteRule ^$ index.html [L]
+
+# /index.html → /
+RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
+RewriteRule ^index\.html$ https://%{HTTP_HOST}/ [R=301,L]
+
+# /foo.html → /foo（404.html / app.html 除外）
+RewriteCond %{THE_REQUEST} \s/([^?\s]+)\.html[\s?]
+RewriteCond %1 !^(404|app)$
+RewriteRule ^ https://%{HTTP_HOST}/%1 [R=301,L]
+
+# 去掉結尾斜線
+RewriteCond %{REQUEST_URI} ^/(.+)/$
+RewriteRule ^ https://%{HTTP_HOST}/%1 [R=301,L]
+
+# 預渲染頁面（唔用 REQUEST_FILENAME：/activities/:id 會被截成 /activities 而撞到 activities.html）
+RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+RewriteRule ^(.+)$ $1.html [L]
+
+# 靜態檔案
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# SPA 路由（同 src/App.tsx 保持一致）
+RewriteRule ^(about|activities|admin|admin-v2|balance|booking|cart|checkout|coach-calendar|coach-courses|courts|dashboard|faq|food-order|forgot-password|game|login|maintenance|my-activities|my-bookings|my-redeem|orders|pay|payment-result|pricing|privacy|profile|recharge|recharge-success|register|reset-password|shop|store|terms|vips|vlog)(/.*)?$ app.html [L]
+
+# 公開申請表 /:slug
+RewriteRule ^[^/.]+$ app.html [L]
+
+RewriteRule ^ - [R=404,L]

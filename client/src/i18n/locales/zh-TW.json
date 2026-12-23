@@ -353,8 +353,8 @@
     }
   },
   "faqPage": {
-    "seoTitle": "常見問題 | Picklevibes",
-    "seoDescription": "會員註冊、場地預約、積分充值、取消退款等常見問題解答。",
+    "seoTitle": "常見問題：有冇場地、有冇球拍、租場幾錢 | Picklevibes",
+    "seoDescription": "第一次嚟 Picklevibes？即睇場地空檔、球拍租借、租場收費，以及會員預約、積分充值、取消退款等常見問題。",
     "title": "常見問題",
     "subtitle": "關於預約與會員制度，你需要知道的一切",
     "stillNeedHelp": "找不到您要的答案？",
@@ -365,7 +365,8 @@
       "membership": "會員註冊與場地預約",
       "credits": "積分與收費制度",
       "cancel": "取消、退款與優惠",
-      "service": "服務與政策"
+      "service": "服務與政策",
+      "firstVisit": "第一次嚟？場地、球拍與收費"
     },
     "items": {
       "q1": {
@@ -411,11 +412,23 @@
       "q11": {
         "q": "Picklevibes 的會員制度會改變嗎？",
         "a": "我們會不定期審視會員制度和服務條款，並會適當時間作出改善和跟進，致力為會員提供最佳體驗。任何重大變動將提前通知所有會員。"
+      },
+      "q12": {
+        "q": "而家有冇場地？點樣查即時空檔？",
+        "a": "我們在荔枝角及尖沙咀 iSQUARE 設有室內冷氣匹克球場。登入後進入「預約場地」頁面，揀選分店和日期，即可看到即時可預約的時段並立即預約。"
+      },
+      "q13": {
+        "q": "有冇提供球拍？要自己帶嗎？",
+        "a": "唔使自己帶。場館提供球拍租借及球類，VIP 會員更可免費租借球拍。如有自己的球拍，亦歡迎自備。"
+      },
+      "q14": {
+        "q": "租場幾錢？",
+        "a": "我們採用積分制，HKD 1 = 1 積分，收費按分店、場地類型和時段計算。最新價錢請參閱「場地」頁面；VIP 會員可享場租 8 折優惠。"
       }
     }
   },
   "aboutPage": {
-    "seoTitle": "關於我們 | Picklevibes",
+    "seoTitle": "關於我們｜香港 24 小時智能匹克球室 | Picklevibes",
     "seoDescription": "了解 Picklevibes 的品牌故事、使命與目標。",
     "title": "關於 PickleVibes",
     "subtitle": "香港智能匹克球室的領導者，致力於推廣全民匹克球運動普及化",
@@ -456,8 +469,8 @@
     "email": "電郵"
   },
   "pricingPage": {
-    "seoTitle": "價格 | Picklevibes",
-    "seoDescription": "Picklevibes 會員方案與場地收費。",
+    "seoTitle": "匹克球場租場價格與會員方案 | Picklevibes",
+    "seoDescription": "Picklevibes 匹克球場收費：積分制 HKD 1 = 1 積分，按時段收費；VIP 會員享場租 8 折及免費球拍租借。",
     "title": "收費方案",
     "subtitle": "透明的價格，無隱藏費用。選擇最適合您的方案",
     "membershipTitle": "會員方案",

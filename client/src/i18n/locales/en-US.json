@@ -365,7 +365,8 @@
       "membership": "Membership & Booking",
       "credits": "Credits & Pricing",
       "cancel": "Cancellations, Refunds & Offers",
-      "service": "Services & Policies"
+      "service": "Services & Policies",
+      "firstVisit": "First visit? Courts, paddles & prices"
     },
     "items": {
       "q1": {
@@ -411,6 +412,18 @@
       "q11": {
         "q": "Will membership policies change?",
         "a": "We periodically review membership and terms to improve the experience. Major changes will be announced in advance."
+      },
+      "q12": {
+        "q": "Are courts available now? How do I check live availability?",
+        "a": "We have air-conditioned indoor pickleball courts in Lai Chi Kok and iSQUARE Tsim Sha Tsui. Log in, open the Booking page, choose a location and date to see live available slots and book instantly."
+      },
+      "q13": {
+        "q": "Do you provide paddles?",
+        "a": "Yes. Paddle rental and balls are available on site, and VIP members rent paddles for free. You are also welcome to bring your own."
+      },
+      "q14": {
+        "q": "How much does a court cost?",
+        "a": "We use a credit system (HKD 1 = 1 credit). Prices depend on location, court type and time slot. See the Courts page for the latest prices; VIP members get 20% off court fees."
       }
     }
   },

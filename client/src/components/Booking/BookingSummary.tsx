@@ -15,6 +15,7 @@ import {
   bookingMembershipDiscountLabelZh,
 } from '../../utils/memberBenefits';
 import { calculateSoloCourtFee, SOLO_COURT_FEE_PER_HOUR, soloCourtFeeHours } from '../../utils/soloCourtFee';
+import { trackEvent } from '../../utils/analytics';
 import {
   calculateExtrasTotal,
   extraServiceUnitLabel,
@@ -290,6 +291,17 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
       // 步驟 2: 預約已使用積分支付，直接完成
       console.log('🔍 步驟 2: 預約已使用積分支付完成');
       
+      trackEvent(
+        'booking_complete',
+        {
+          booking_id: String(newBooking._id),
+          court_type: court?.type,
+          booking_date: date,
+          start_time: timeSlot.start,
+        },
+        String(newBooking._id)
+      );
+
       // 顯示成功消息並跳轉
       alert(t('bookingPage.bookingSummary.success'));
       window.location.href = '/my-bookings';
