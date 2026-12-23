@@ -49,6 +49,7 @@ const Booking: React.FC = () => {
   const currentStep = Number.isFinite(stepFromUrl) ? Math.min(3, Math.max(1, stepFromUrl)) : 1;
   const [availability, setAvailability] = useState<any>(null);
   const [availabilityEpoch, setAvailabilityEpoch] = useState(0);
+  const [summaryPayableTotal, setSummaryPayableTotal] = useState<number | null>(null);
   const [maxAdvanceDaysByRole, setMaxAdvanceDaysByRole] = useState<Record<string, number>>({ user: 7, coach: 14, admin: 30 });
   const [bookingFormData, setBookingFormData] = useState({
     totalPlayers: 1,
@@ -449,6 +450,7 @@ const Booking: React.FC = () => {
                     courtExtraAvailability={courtExtraAvailability}
                     storeName={selectedStore?.name}
                     storeAddress={selectedStore?.address}
+                    onPayableTotalChange={setSummaryPayableTotal}
                   />
                 )}
 
@@ -527,7 +529,11 @@ const Booking: React.FC = () => {
                         <span className="text-sm text-gray-500">{t('bookingPage.sidebar.total')}</span>
                         <span className="font-bold text-lg text-primary-600">
                           {(() => {
-                            const list = Number(availability.pricing.totalPrice) || 0;
+                            if (currentStep === 3 && summaryPayableTotal != null) {
+                              return summaryPayableTotal;
+                            }
+                            const list =
+                              Number(availability.pricing.listPrice ?? availability.pricing.totalPrice) || 0;
                             const mins =
                               selectedTimeSlot?.start && selectedTimeSlot?.end
                                 ? (() => {

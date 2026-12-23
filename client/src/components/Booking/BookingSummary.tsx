@@ -62,6 +62,8 @@ interface BookingSummaryProps {
   courtExtraAvailability?: Record<string, boolean>;
   storeName?: string;
   storeAddress?: string;
+  /** 回報最終應付（含 VIP／半價／額外服務／兌換碼），供側欄摘要同步顯示 */
+  onPayableTotalChange?: (total: number) => void;
 }
 
 const BookingSummary: React.FC<BookingSummaryProps> = ({
@@ -83,6 +85,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
   courtExtraAvailability = {},
   storeName,
   storeAddress,
+  onPayableTotalChange,
 }) => {
   const { createBooking } = useBooking();
   const { user } = useAuth();
@@ -202,7 +205,9 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
     }));
   const extraLines = [...storeExtraLines, ...courtExtraLines];
   const extrasTotal = storeExtrasTotal + courtExtrasTotal;
-  const courtListPrice = availability?.pricing?.totalPrice || 0;
+  // 登入後 availability 嘅 totalPrice 已係 VIP 後最終價；要用 listPrice（牌價）再自行計折扣
+  const courtListPrice =
+    Number(availability?.pricing?.listPrice ?? availability?.pricing?.totalPrice) || 0;
   const bookingDurationHours = soloCourtFeeHours(durationMinutes);
   // 兌換碼／總計用 VIP 後應付總價（含單人場／額外服務），唔好用牌價原價
   const payableBeforeRedeem = (() => {
@@ -212,6 +217,11 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
     }
     return total + soloCourtFee + extrasTotal;
   })();
+  const payableTotal = Math.max(0, payableBeforeRedeem - (redeemData?.discountAmount || 0));
+
+  useEffect(() => {
+    onPayableTotalChange?.(payableTotal);
+  }, [payableTotal, onPayableTotalChange]);
   const hasStoreExtras = storeExtraServices.length > 0 && !!onToggleExtraService;
   const hasVisibleCourtExtras = visibleCourtExtras.length > 0 && !!onToggleExtraService;
   const showLegacySolo =
@@ -665,7 +675,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
             <div className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-gray-600">{t('bookingPage.bookingSummary.courtFee')}</span>
-                <span className="font-medium">{availability.pricing?.totalPrice || 0} {t('common.currency')}</span>
+                <span className="font-medium">{courtListPrice} {t('common.currency')}</span>
               </div>
               
               {useLegacySolo && (
@@ -744,13 +754,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                 <div className="flex justify-between text-lg font-semibold">
                   <span>{t('bookingPage.bookingSummary.total')}</span>
                   <span className="text-primary-600">
-                    {(() => {
-                      let totalPrice = payableBeforeRedeem;
-                      if (redeemData) {
-                        totalPrice = totalPrice - redeemData.discountAmount;
-                      }
-                      return Math.max(0, totalPrice);
-                    })()} {t('common.currency')}
+                    {payableTotal} {t('common.currency')}
                   </span>
                 </div>
                 <div className="text-sm text-gray-500 mt-1 text-right">
