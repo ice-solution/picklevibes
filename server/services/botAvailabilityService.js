@@ -35,7 +35,10 @@ function siteBaseUrl() {
   return 'https://picklevibes.hk';
 }
 
-function buildPricingForUser(listTotal, durationMinutes, user) {
+/**
+ * @param {number} [secondHourListPrice] 第二小時實際牌價（見 Court#getListPriceBreakdown）
+ */
+function buildPricingForUser(listTotal, durationMinutes, user, secondHourListPrice) {
   const listPrice = Math.round(Number(listTotal) || 0);
   const memberMatched = Boolean(user);
   const hasVip = hasBookingVipDiscount(user);
@@ -62,9 +65,16 @@ function buildPricingForUser(listTotal, durationMinutes, user) {
     new Date(),
     durationMinutes,
     vipRatePrice,
-    listPrice
+    listPrice,
+    secondHourListPrice
   );
-  const finalCost = applyBookingVipDiscount(listPrice, user, new Date(), durationMinutes);
+  const finalCost = applyBookingVipDiscount(
+    listPrice,
+    user,
+    new Date(),
+    durationMinutes,
+    secondHourListPrice
+  );
 
   return {
     listPrice,
@@ -78,7 +88,13 @@ function buildPricingForUser(listTotal, durationMinutes, user) {
     memberMatched: true,
     hasMemberDiscount: true,
     membershipLevel: user.membershipLevel || null,
-    discountLabel: bookingVipDiscountLabel(user, durationMinutes, vipRatePrice, listPrice),
+    discountLabel: bookingVipDiscountLabel(
+      user,
+      durationMinutes,
+      vipRatePrice,
+      listPrice,
+      secondHourListPrice
+    ),
   };
 }
 
@@ -120,13 +136,19 @@ async function checkCourtSlotAvailability(court, date, startTime, endTime, user 
   }
 
   const duration = calculateDuration(startTime, endTime);
-  const basePrice = court.getPriceForTime(startTime, bookingDate);
-  const listTotal = Math.round(basePrice * (duration / 60));
+  const breakdown = court.getListPriceBreakdown(startTime, endTime, bookingDate);
+  const basePrice = breakdown.startHourlyPrice;
+  const listTotal = Math.round(breakdown.total);
   const slotName = court.getTimeSlotName(startTime, bookingDate);
   const hour = parseInt(startTime.split(':')[0], 10);
   const isWeekend = bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
   const isPeakHour = isWeekend || (hour >= 18 && hour < 23);
-  const memberPricing = buildPricingForUser(listTotal, duration, user);
+  const memberPricing = buildPricingForUser(
+    listTotal,
+    duration,
+    user,
+    breakdown.secondHourListPrice
+  );
 
   return {
     courtId: court._id,

@@ -87,13 +87,15 @@ function getVipBookingExtraFlatOffConfig(now = new Date()) {
  * @param {number} durationMinutes
  * @param {number} vipAmount VIP／會員倍率後總價（未扣第二小時優惠）
  * @param {number} listAmount 正價總價（牌價）
+ * @param {number} [secondHourListAmount] 第二小時實際牌價（跨時段時用）；未傳則按全單平均攤分
  */
 function getVipBookingExtraFlatOff(
   user,
   now = new Date(),
   durationMinutes = 60,
   vipAmount = 0,
-  listAmount = 0
+  listAmount = 0,
+  secondHourListAmount
 ) {
   if (!hasBookingVipDiscount(user)) return 0;
   if (!getVipBookingExtraFlatOffConfig(now).active) return 0;
@@ -105,6 +107,13 @@ function getVipBookingExtraFlatOff(
 
   const secondMins = Math.min(60, Math.max(0, minutes - 60));
   if (secondMins <= 0) return 0;
+
+  if (secondHourListAmount != null && Number.isFinite(Number(secondHourListAmount))) {
+    const second = Number(secondHourListAmount);
+    if (!(second > 0)) return 0;
+    const rate = getBookingDiscountRate(user);
+    return Math.max(0, Math.round(second * rate - second * 0.5));
+  }
 
   const ratio = secondMins / minutes;
   const vipSecond = vip * ratio;
@@ -138,7 +147,13 @@ function hasBookingVipDiscount(user) {
   return getBookingDiscountRate(user) < 1;
 }
 
-function bookingVipDiscountLabel(user, durationMinutes = 60, vipAmount = 0, listAmount = 0) {
+function bookingVipDiscountLabel(
+  user,
+  durationMinutes = 60,
+  vipAmount = 0,
+  listAmount = 0,
+  secondHourListAmount
+) {
   const level = resolveBookingDiscountLevel(user);
   const base = BOOKING_DISCOUNT_LABELS_ZH[level] || BOOKING_DISCOUNT_LABELS_ZH.basic;
   const extra = getVipBookingExtraFlatOff(
@@ -146,7 +161,8 @@ function bookingVipDiscountLabel(user, durationMinutes = 60, vipAmount = 0, list
     new Date(),
     durationMinutes,
     vipAmount,
-    listAmount
+    listAmount,
+    secondHourListAmount
   );
   if (extra > 0) return `${base}，${EXTRA_OFF_LABEL_ZH}`;
   // 窗口已開、時長達兩小時但未傳金額時，仍提示優惠名
@@ -168,11 +184,24 @@ function applyBookingVipRateOnly(amount, user) {
 }
 
 /** 牌價 → VIP／會員價；限時再套「第二小時正價半價」（floor 0） */
-function applyBookingVipDiscount(amount, user, now = new Date(), durationMinutes = 60) {
+function applyBookingVipDiscount(
+  amount,
+  user,
+  now = new Date(),
+  durationMinutes = 60,
+  secondHourListAmount
+) {
   const n = Number(amount) || 0;
   if (!hasBookingVipDiscount(user) || n <= 0) return n;
   const afterRate = applyBookingVipRateOnly(n, user);
-  const extra = getVipBookingExtraFlatOff(user, now, durationMinutes, afterRate, n);
+  const extra = getVipBookingExtraFlatOff(
+    user,
+    now,
+    durationMinutes,
+    afterRate,
+    n,
+    secondHourListAmount
+  );
   return Math.max(0, afterRate - extra);
 }
 

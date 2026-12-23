@@ -532,6 +532,9 @@ const Booking: React.FC = () => {
                             if (currentStep === 3 && summaryPayableTotal != null) {
                               return summaryPayableTotal;
                             }
+                            if (availability.pricing.memberMatched && availability.pricing.finalCost != null) {
+                              return Number(availability.pricing.finalCost) || 0;
+                            }
                             const list =
                               Number(availability.pricing.listPrice ?? availability.pricing.totalPrice) || 0;
                             const mins =

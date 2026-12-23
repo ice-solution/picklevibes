@@ -44,13 +44,19 @@ async function resolveMemberForAvailabilityPricing(req) {
 
 function buildSlotPricing(court, bookingDate, startTime, endTime, memberUser) {
   const duration = memberCalculateDuration(String(startTime), String(endTime));
-  const basePrice = court.getPriceForTime(startTime, bookingDate);
-  const listTotal = Math.round(basePrice * (duration / 60));
+  const breakdown = court.getListPriceBreakdown(String(startTime), String(endTime), bookingDate);
+  const basePrice = breakdown.startHourlyPrice;
+  const listTotal = Math.round(breakdown.total);
   const slotName = court.getTimeSlotName(startTime, bookingDate);
   const hour = parseInt(String(startTime).split(':')[0], 10);
   const isWeekend = bookingDate.getDay() === 0 || bookingDate.getDay() === 6;
   const isPeakHour = isWeekend || (hour >= 18 && hour < 23);
-  const memberPricing = buildPricingForUser(listTotal, duration, memberUser);
+  const memberPricing = buildPricingForUser(
+    listTotal,
+    duration,
+    memberUser,
+    breakdown.secondHourListPrice
+  );
   return {
     basePrice,
     duration,

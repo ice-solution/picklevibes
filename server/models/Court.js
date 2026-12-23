@@ -324,6 +324,39 @@ courtSchema.methods.getPriceForTime = function(startTime, date = null) {
   return 0;
 };
 
+/**
+ * 逐段計牌價：每 30 分鐘按該段開始時間所屬時段計（跨繁忙／非繁忙會分開計）。
+ * 某段搵唔到時段價（0）時沿用開始時間嘅價，避免中途變免費。
+ * 跨日段仍以預約日判斷週末／紅日（同 getPriceForTime 一致）。
+ * @returns {{ total: number, secondHourListPrice: number, startHourlyPrice: number }}
+ *   secondHourListPrice = 第 60–120 分鐘嘅牌價（第二小時半價用）
+ */
+courtSchema.methods.getListPriceBreakdown = function(startTime, endTime, date = null) {
+  const toMin = (t) => {
+    if (t === '24:00') return 24 * 60;
+    const [h, m] = String(t).split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const start = toMin(startTime);
+  let end = toMin(endTime);
+  if (end <= start) end += 24 * 60;
+
+  const startHourlyPrice = this.getPriceForTime(startTime, date);
+  let total = 0;
+  let secondHourListPrice = 0;
+  for (let t = start; t < end; t += 30) {
+    const mins = Math.min(30, end - t);
+    const dayMin = t % (24 * 60);
+    const hhmm = `${String(Math.floor(dayMin / 60)).padStart(2, '0')}:${String(dayMin % 60).padStart(2, '0')}`;
+    const hourly = this.getPriceForTime(hhmm, date) || startHourlyPrice;
+    const amount = (hourly * mins) / 60;
+    total += amount;
+    const offset = t - start;
+    if (offset >= 60 && offset < 120) secondHourListPrice += amount;
+  }
+  return { total, secondHourListPrice, startHourlyPrice };
+};
+
 // 獲取時段名稱
 courtSchema.methods.getTimeSlotName = function(startTime, date = null) {
   if (!this.pricing.timeSlots || this.pricing.timeSlots.length === 0) {

@@ -117,7 +117,8 @@ async function createLinkedExtraCourtBooking({
             tempLinked.pricing.totalPrice,
             bookingUser,
             new Date(),
-            duration
+            duration,
+            tempLinked.$locals.secondHourListPrice
           )
         : tempLinked.pricing.totalPrice,
       originalPrice: tempLinked.pricing.totalPrice,
@@ -129,7 +130,8 @@ async function createLinkedExtraCourtBooking({
                 tempLinked.pricing.totalPrice,
                 bookingUser,
                 new Date(),
-                duration
+                duration,
+                tempLinked.$locals.secondHourListPrice
               )
           )
         : 0,
@@ -503,7 +505,13 @@ router.post('/', [
     let pointsToDeduct = Math.round(tempBooking.pricing.totalPrice);
 
     if (isVip) {
-      pointsToDeduct = applyBookingVipDiscount(pointsToDeduct, bookingUser, new Date(), duration);
+      pointsToDeduct = applyBookingVipDiscount(
+        pointsToDeduct,
+        bookingUser,
+        new Date(),
+        duration,
+        tempBooking.$locals.secondHourListPrice
+      );
     }
 
     pointsToDeduct += soloCourtFee + extrasTotal;
@@ -640,7 +648,7 @@ router.post('/', [
         totalPrice: chargePoints,
         originalPrice: tempBooking.pricing.totalPrice, // 保存原價
         pointsDeducted: bypassRestrictions ? 0 : chargePoints,
-        vipDiscount: isVip ? Math.round(tempBooking.pricing.totalPrice - applyBookingVipDiscount(tempBooking.pricing.totalPrice, bookingUser, new Date(), duration)) : 0,
+        vipDiscount: isVip ? Math.round(tempBooking.pricing.totalPrice - applyBookingVipDiscount(tempBooking.pricing.totalPrice, bookingUser, new Date(), duration, tempBooking.$locals.secondHourListPrice)) : 0,
         soloCourtFee,
         extrasTotal,
         customPoints: customPointsFlag ? customPointsNum : undefined, // 自訂積分

@@ -13,6 +13,8 @@ type SlotCell = {
   status: CellStatus;
   available: boolean;
   price?: number;
+  /** server 已按會員（逐個鐘實際時段）計好嘅最終價 */
+  memberFinalCost?: number;
   reason?: string;
   slotName?: string;
 };
@@ -318,7 +320,11 @@ const CourtAvailabilityGrid: React.FC<CourtAvailabilityGridProps> = ({
           endTime,
           status: available ? 'open' : 'full',
           available,
-          price: row?.pricing?.totalPrice ?? row?.totalPrice ?? row?.price,
+          price: row?.pricing?.listPrice ?? row?.pricing?.totalPrice ?? row?.totalPrice ?? row?.price,
+          memberFinalCost:
+            row?.pricing?.memberMatched && row?.pricing?.finalCost != null
+              ? Number(row.pricing.finalCost)
+              : undefined,
           reason: row?.reason,
           slotName,
         };
@@ -504,9 +510,11 @@ const CourtAvailabilityGrid: React.FC<CourtAvailabilityGridProps> = ({
     const busy = pickingKey === key;
     const owl = isOwlSlot(cell.slotName);
     const displayPrice =
-      cell.price != null
-        ? applyBookingVipDiscount(Number(cell.price), user, new Date(), duration)
-        : null;
+      cell.memberFinalCost != null
+        ? cell.memberFinalCost
+        : cell.price != null
+          ? applyBookingVipDiscount(Number(cell.price), user, new Date(), duration)
+          : null;
 
     return (
       <td key={key} className="p-1">

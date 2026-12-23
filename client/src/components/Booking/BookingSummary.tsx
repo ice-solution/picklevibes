@@ -205,18 +205,33 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
     }));
   const extraLines = [...storeExtraLines, ...courtExtraLines];
   const extrasTotal = storeExtrasTotal + courtExtrasTotal;
-  // 登入後 availability 嘅 totalPrice 已係 VIP 後最終價；要用 listPrice（牌價）再自行計折扣
-  const courtListPrice =
-    Number(availability?.pricing?.listPrice ?? availability?.pricing?.totalPrice) || 0;
+  // 登入後 availability 嘅 totalPrice 已係 VIP 後最終價；牌價要用 listPrice
+  const pricing = availability?.pricing;
+  const courtListPrice = Number(pricing?.listPrice ?? pricing?.totalPrice) || 0;
+  // server 已按實際時段（逐個鐘）計好會員價就直接用，否則先喺前端按牌價估算
+  const serverMemberPricing = Boolean(pricing?.memberMatched && pricing?.finalCost != null);
+  const courtVipDiscount = serverMemberPricing
+    ? Number(pricing.vipDiscount) || 0
+    : hasBookingVipDiscount(user)
+      ? Math.round(courtListPrice * (1 - getBookingDiscountRate(user)))
+      : 0;
+  const courtExtraOff = serverMemberPricing
+    ? Number(pricing.extraOff) || 0
+    : getVipBookingExtraFlatOff(
+        user,
+        new Date(),
+        durationMinutes,
+        applyBookingVipRateOnly(courtListPrice, user),
+        courtListPrice
+      );
+  const courtPayable = serverMemberPricing
+    ? Number(pricing.finalCost) || 0
+    : hasBookingVipDiscount(user)
+      ? applyBookingVipDiscount(courtListPrice, user, new Date(), durationMinutes)
+      : courtListPrice;
   const bookingDurationHours = soloCourtFeeHours(durationMinutes);
   // 兌換碼／總計用 VIP 後應付總價（含單人場／額外服務），唔好用牌價原價
-  const payableBeforeRedeem = (() => {
-    let total = courtListPrice;
-    if (hasBookingVipDiscount(user)) {
-      total = applyBookingVipDiscount(total, user, new Date(), durationMinutes);
-    }
-    return total + soloCourtFee + extrasTotal;
-  })();
+  const payableBeforeRedeem = courtPayable + soloCourtFee + extrasTotal;
   const payableTotal = Math.max(0, payableBeforeRedeem - (redeemData?.discountAmount || 0));
 
   useEffect(() => {
@@ -695,7 +710,7 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
               ))}
               
               {/* VIP 會員折扣（僅主場地，不含單人場／額外服務） */}
-              {hasBookingVipDiscount(user) && (
+              {hasBookingVipDiscount(user) && courtVipDiscount > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span className="flex items-center gap-2">
                     <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full">
@@ -704,30 +719,16 @@ const BookingSummary: React.FC<BookingSummaryProps> = ({
                     {bookingMembershipDiscountLabelZh(user).split('，')[0]}
                   </span>
                   <span className="font-medium">
-                    -{Math.round(courtListPrice * (1 - getBookingDiscountRate(user)))} {t('common.currency')}
+                    -{courtVipDiscount} {t('common.currency')}
                   </span>
                 </div>
               )}
 
-              {getVipBookingExtraFlatOff(
-                user,
-                new Date(),
-                durationMinutes,
-                applyBookingVipRateOnly(courtListPrice, user),
-                courtListPrice
-              ) > 0 && (
+              {courtExtraOff > 0 && (
                 <div className="flex justify-between text-green-600">
                   <span>租用2小時半價優惠</span>
                   <span className="font-medium">
-                    -
-                    {getVipBookingExtraFlatOff(
-                      user,
-                      new Date(),
-                      durationMinutes,
-                      applyBookingVipRateOnly(courtListPrice, user),
-                      courtListPrice
-                    )}{' '}
-                    {t('common.currency')}
+                    -{courtExtraOff} {t('common.currency')}
                   </span>
                 </div>
               )}

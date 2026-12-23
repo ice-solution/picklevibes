@@ -24,16 +24,20 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
   const { t } = useTranslation();
   const { user } = useAuth();
   const { checkAvailability, checkBatchAvailability } = useBooking();
-  const [timeSlots, setTimeSlots] = useState<Array<{ start: string; end: string; available: boolean; price: number; slotName?: string }>>([]);
+  const [timeSlots, setTimeSlots] = useState<Array<{ start: string; end: string; available: boolean; price: number; slotName?: string; pricing?: any }>>([]);
   const [loading, setLoading] = useState(false);
   const [selectedDuration, setSelectedDuration] = useState(60); // 默認1小時
   const [currentTime, setCurrentTime] = useState(new Date()); // 添加當前時間狀態
   const [forceUpdate, setForceUpdate] = useState(0); // 強制更新計數器
 
-  /** 時段格顯示：依會籍折算（VIP／銀金白金等），未登入／無折扣則正價 */
+  /** 時段格顯示：server 已按會員計好（逐個鐘實際時段）就用 finalCost，否則按牌價喺前端折算 */
   const displaySlotPrice = useCallback(
-    (listPrice: number) =>
-      applyBookingVipDiscount(listPrice, user, new Date(), selectedDuration),
+    (slot: { price: number; pricing?: any }) => {
+      if (slot.pricing?.memberMatched && slot.pricing?.finalCost != null) {
+        return Number(slot.pricing.finalCost) || 0;
+      }
+      return applyBookingVipDiscount(slot.price, user, new Date(), selectedDuration);
+    },
     [user, selectedDuration]
   );
 
@@ -149,8 +153,9 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
       const availability = await checkAvailability(court._id, date, slot.start, slot.end);
       return {
         available: availability.available,
-        price: availability.pricing?.totalPrice || 0,
-        slotName: availability.pricing?.slotName
+        price: availability.pricing?.listPrice ?? availability.pricing?.totalPrice ?? 0,
+        slotName: availability.pricing?.slotName,
+        pricing: availability.pricing,
       };
     } catch (error) {
       console.error('檢查可用性失敗:', error);
@@ -176,7 +181,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
             startTime?: string;
             endTime?: string;
             available?: boolean;
-            pricing?: { totalPrice?: number; slotName?: string };
+            pricing?: { totalPrice?: number; listPrice?: number; slotName?: string; [k: string]: any };
           };
           const byKey = new Map<string, BatchSlot>(
             (batchResult.timeSlots || []).map((a: BatchSlot) => [
@@ -189,8 +194,9 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
             return {
               ...slot,
               available: slot.isPast ? false : Boolean(availability?.available),
-              price: availability?.pricing?.totalPrice || 0,
+              price: availability?.pricing?.listPrice ?? availability?.pricing?.totalPrice ?? 0,
               slotName: availability?.pricing?.slotName,
+              pricing: availability?.pricing,
             };
           });
 
@@ -208,6 +214,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
                 available: slot.isPast ? false : availability.available,
                 price: availability.price,
                 slotName: availability.slotName,
+                pricing: availability.pricing,
               };
             })
           ).then((results) => {
@@ -218,7 +225,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
     }
   }, [court, date, selectedDuration, forceUpdate, currentTime, generateTimeSlots, checkBatchAvailability, checkSlotAvailability]);
 
-  const handleSlotSelect = (slot: { start: string; end: string; available: boolean; price: number }) => {
+  const handleSlotSelect = (slot: { start: string; end: string; available: boolean; price: number; pricing?: any }) => {
     if (slot.available) {
       // 檢查價格是否有效
       if (slot.price === 0 || slot.price === undefined || slot.price === null) {
@@ -239,9 +246,10 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
       onAvailabilityChange({
         available: true,
         pricing: {
-          totalPrice: slot.price,
+          ...(slot.pricing || {}),
+          totalPrice: slot.pricing?.totalPrice ?? slot.price,
           duration: selectedDuration,
-          basePrice: slot.price,
+          basePrice: slot.pricing?.basePrice ?? slot.price,
           slotName: (slot as any).slotName,
         }
       });
@@ -346,7 +354,7 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
               
               {slot.available && slot.price > 0 && (
                 <div className="text-xs sm:text-xs font-bold sm:font-semibold mt-1">
-                  {displaySlotPrice(slot.price)} {t('common.currency')}
+                  {displaySlotPrice(slot)} {t('common.currency')}
                   <span className="hidden sm:inline">{slot.slotName === '貓頭鷹時間' ? ' 🦉' : ''}</span>
                 </div>
               )}
@@ -385,12 +393,12 @@ const TimeSlotSelector: React.FC<TimeSlotSelectorProps> = ({
               </span>
             </div>
             {(() => {
-              const p = timeSlots.find(
+              const picked = timeSlots.find(
                 (s) => s.start === selectedTimeSlot.start && s.end === selectedTimeSlot.end
-              )?.price;
-              return p != null && p > 0 ? (
+              );
+              return picked && picked.price > 0 ? (
                 <span className="shrink-0 font-bold text-primary-700">
-                  {displaySlotPrice(p)} {t('common.currency')}
+                  {displaySlotPrice(picked)} {t('common.currency')}
                 </span>
               ) : null;
             })()}
