@@ -143,6 +143,7 @@ const UserManagement: React.FC = () => {
   const [showMonthlyPassModal, setShowMonthlyPassModal] = useState(false);
   const [monthlyPassEntitlements, setMonthlyPassEntitlements] = useState<
     Array<{
+      _id?: string;
       planType: string;
       expiresAt: string;
       plan?: { name?: string };
@@ -727,6 +728,42 @@ const UserManagement: React.FC = () => {
       alert('已更新月卡');
     } catch (e: any) {
       alert(e.response?.data?.message || '更新月卡失敗');
+    } finally {
+      setMonthlyPassBusy(false);
+    }
+  };
+
+  const handleChangeMonthlyPassPlan = async () => {
+    if (!selectedUser) return;
+    const current = monthlyPassEntitlements.find(
+      (e) => e.planType === monthlyPassForm.planType
+    );
+    if (!current?._id) {
+      alert('此類型尚未有月卡，請先發放或設定到期日');
+      return;
+    }
+    const nextType =
+      monthlyPassForm.planType === 'reclub_unlimited' ? 'off_peak' : 'reclub_unlimited';
+    const nextLabel = nextType === 'reclub_unlimited' ? '任打 Reclub' : '非繁忙時間';
+    if (!window.confirm(`確定將呢張月卡改為「${nextLabel}」？完結日期維持不變。`)) return;
+    setMonthlyPassBusy(true);
+    try {
+      await axios.patch(`/monthly-pass-plans/entitlements/${current._id}`, {
+        planType: nextType,
+      });
+      const res = await axios.get(
+        `/monthly-pass-plans/users/${selectedUser._id}/entitlements`
+      );
+      const list = res.data.entitlements || [];
+      setMonthlyPassEntitlements(list);
+      setMonthlyPassForm((f) => ({
+        ...f,
+        planType: nextType,
+        expiresAtYmd: syncMonthlyPassExpiresField(nextType, list),
+      }));
+      alert('已更改月卡計劃');
+    } catch (e: any) {
+      alert(e.response?.data?.message || '更改月卡計劃失敗');
     } finally {
       setMonthlyPassBusy(false);
     }
@@ -2427,6 +2464,17 @@ const UserManagement: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-gray-100 text-sm"
               >
                 立即過期
+              </button>
+              <button
+                type="button"
+                disabled={
+                  monthlyPassBusy ||
+                  !monthlyPassEntitlements.some((e) => e.planType === monthlyPassForm.planType)
+                }
+                onClick={() => void handleChangeMonthlyPassPlan()}
+                className="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm disabled:opacity-50"
+              >
+                改為另一種計劃
               </button>
               <button
                 type="button"

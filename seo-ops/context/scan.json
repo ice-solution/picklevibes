@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-23T02:56:04+00:00",
+  "site": "https://picklevibes.hk/",
+  "repo": "/Users/leungkeith/projects/picklevibes",
+  "site_scan": {
+    "reachable": true,
+    "homepage": {
+      "url": "https://picklevibes.hk/",
+      "final_url": "https://picklevibes.hk/",
+      "status": 200,
+      "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+      "description": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+      "h1": [],
+      "h2": [],
+      "lang": "zh-TW",
+      "hreflang_count": 0,
+      "og_site_name": "Picklevibes",
+      "jsonld_types": [
+        "SportsActivityLocation"
+      ],
+      "same_as": [],
+      "prices": [],
+      "ctas": [],
+      "noindex": false,
+      "word_count": 0
+    },
+    "robots": {
+      "status": 200,
+      "disallow_all": false,
+      "sitemaps": [
+        "https://picklevibes.hk/sitemap.xml"
+      ]
+    },
+    "sitemap": {
+      "url_count": 7,
+      "sources": [
+        "https://picklevibes.hk/sitemap.xml"
+      ],
+      "truncated": false
+    },
+    "llms": {
+      "llms_txt": false,
+      "llms_full": false,
+      "title": null,
+      "summary": null,
+      "sections": {}
+    },
+    "page_types": {
+      "legal": 2,
+      "other": 2,
+      "about": 1,
+      "help": 1,
+      "pricing": 1
+    },
+    "locales": {},
+    "samples": [
+      {
+        "type": "pricing",
+        "url": "https://picklevibes.hk/pricing",
+        "final_url": "https://picklevibes.hk/pricing",
+        "status": 200,
+        "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+        "description": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+        "h1": [],
+        "h2": [],
+        "lang": "zh-TW",
+        "hreflang_count": 0,
+        "og_site_name": "Picklevibes",
+        "jsonld_types": [
+          "SportsActivityLocation"
+        ],
+        "same_as": [],
+        "prices": [],
+        "ctas": [],
+        "noindex": false,
+        "word_count": 0
+      },
+      {
+        "type": "about",
+        "url": "https://picklevibes.hk/about",
+        "final_url": "http://picklevibes.hk/about/",
+        "status": 403,
+        "title": "403 Forbidden",
+        "description": null,
+        "h1": [
+          "Forbidden"
+        ],
+        "h2": [],
+        "lang": null,
+        "hreflang_count": 0,
+        "og_site_name": null,
+        "jsonld_types": [],
+        "same_as": [],
+        "prices": [],
+        "ctas": [],
+        "noindex": false,
+        "word_count": 21
+      },
+      {
+        "type": "section",
+        "url": "https://picklevibes.hk/activities",
+        "final_url": "https://picklevibes.hk/activities",
+        "status": 200,
+        "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+        "description": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+        "h1": [],
+        "h2": [],
+        "lang": "zh-TW",
+        "hreflang_count": 0,
+        "og_site_name": "Picklevibes",
+        "jsonld_types": [
+          "SportsActivityLocation"
+        ],
+        "same_as": [],
+        "prices": [],
+        "ctas": [],
+        "noindex": false,
+        "word_count": 0
+      }
+    ],
+    "first_seen": null,
+    "fetched": [
+      {
+        "url": "https://picklevibes.hk/",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/robots.txt",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/sitemap.xml",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/llms.txt",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/llms-full.txt",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/pricing",
+        "status": 200
+      },
+      {
+        "url": "https://picklevibes.hk/about",
+        "status": 403
+      },
+      {
+        "url": "https://picklevibes.hk/activities",
+        "status": 200
+      },
+      {
+        "url": "https://archive.org/wayback/available?url=picklevibes.hk&timestamp=19960101",
+        "status": 200
+      }
+    ],
+    "sections": {
+      "about": 1,
+      "activities": 1,
+      "faq": 1,
+      "pricing": 1,
+      "privacy": 1,
+      "terms": 1
+    }
+  },
+  "repo_scan": {
+    "framework": "spa",
+    "rendering": "spa",
+    "routes": [
+      "/About",
+      "/Activities",
+      "/ActivityDetail",
+      "/ActivityRegister",
+      "/Admin",
+      "/AdminV2",
+      "/Balance",
+      "/Booking",
+      "/Cart",
+      "/Checkout",
+      "/CoachCalendar",
+      "/CoachCourses",
+      "/Courts",
+      "/Dashboard",
+      "/FAQ",
+      "/FoodOrder",
+      "/ForgotPassword",
+      "/GameJoin",
+      "/Home",
+      "/Login",
+      "/Maintenance",
+      "/MyActivities",
+      "/MyBookings",
+      "/MyRedeemPocket",
+      "/OrderHistory",
+      "/PaymentResult",
+      "/Pricing",
+      "/Privacy",
+      "/ProductDetail",
+      "/Profile",
+      "/PublicApplicationForm",
+      "/PublicPaymentLink",
+      "/PublicPaymentLinkSuccess",
+      "/Recharge",
+      "/RechargeSuccess",
+      "/Register",
+      "/ResetPassword",
+      "/Shop",
+      "/ShopDisabled",
+      "/StoreAdmin",
+      "/Terms",
+      "/Vips",
+      "/Vlog"
+    ],
+    "route_count": 43,
+    "content_files": 0,
+    "locales": [
+      "en-US",
+      "zh-TW"
+    ],
+    "seo_files": {
+      "robots": [
+        "client/public/robots.txt"
+      ],
+      "sitemap": [
+        "client/public/sitemap.xml"
+      ],
+      "llms": null
+    },
+    "analytics": [
+      "gtag",
+      "ga4",
+      "googletagmanager"
+    ],
+    "readme_summary": "一個現代化的匹克球場地預約和公司網站，使用 Node.js + Express + React + Tailwind CSS 構建。",
+    "package": {
+      "name": "client",
+      "description": null,
+      "homepage": null
+    },
+    "app_root": "client",
+    "analytics_sources": {
+      "gtag": "client/public/index.html",
+      "ga4": "client/public/index.html",
+      "googletagmanager": "client/public/index.html"
+    },
+    "readme_title": "PickleVibes - 匹克球場地預約系統",
+    "pages": {
+      "pricing": {
+        "chunks": [],
+        "src": "client/src/pages/pricing.tsx"
+      }
+    },
+    "migration_plans": []
+  },
+  "existing_context": [],
+  "errors": [
+    "HTTP 403 https://picklevibes.hk/about"
+  ],
+  "facts": [
+    {
+      "key": "product.name",
+      "value": "Picklevibes",
+      "source": "https://picklevibes.hk/",
+      "kind": "fact"
+    },
+    {
+      "key": "product.one_liner",
+      "value": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+      "source": "https://picklevibes.hk/",
+      "kind": "fact"
+    },
+    {
+      "key": "product.lines",
+      "value": null,
+      "kind": "unknown",
+      "note": "llms.txt 没有产品段,网址里也没有 /products/<x> 这类子页",
+      "source": "查过:https://picklevibes.hk/sitemap.xml、https://picklevibes.hk/、client/src/pages/"
+    },
+    {
+      "key": "pricing.model",
+      "value": null,
+      "kind": "unknown",
+      "note": "定价页、首页、仓库里都没读到价格或收费方式的原文",
+      "source": "查过:https://picklevibes.hk/pricing、https://picklevibes.hk/、client/src/pages/pricing.tsx"
+    },
+    {
+      "key": "market.languages",
+      "value": [
+        "zh-TW"
+      ],
+      "source": "https://picklevibes.hk/",
+      "kind": "fact"
+    },
+    {
+      "key": "market.languages",
+      "value": [
+        "en-US",
+        "zh-TW"
+      ],
+      "source": "client/src/i18n/locales/",
+      "kind": "inferred"
+    },
+    {
+      "key": "site.page_types",
+      "value": [
+        "legal:2",
+        "other:2",
+        "about:1",
+        "help:1",
+        "pricing:1"
+      ],
+      "source": "https://picklevibes.hk/sitemap.xml",
+      "kind": "inferred"
+    },
+    {
+      "key": "site.url_count",
+      "value": "7",
+      "source": "https://picklevibes.hk/sitemap.xml",
+      "kind": "inferred"
+    },
+    {
+      "key": "tech.framework",
+      "value": "spa",
+      "source": "client/package.json",
+      "kind": "fact"
+    },
+    {
+      "key": "tech.rendering",
+      "value": "spa",
+      "source": "client/package.json",
+      "kind": "inferred"
+    },
+    {
+      "key": "measurement.analytics",
+      "value": [
+        "gtag",
+        "ga4",
+        "googletagmanager"
+      ],
+      "source": "client/public/index.html",
+      "kind": "fact"
+    },
+    {
+      "key": "measurement.analytics",
+      "value": [
+        "gtag",
+        "ga4",
+        "googletagmanager"
+      ],
+      "source": "https://picklevibes.hk/",
+      "kind": "fact"
+    }
+  ],
+  "signals": {
+    "site_live": true,
+    "homepage_noindex": false,
+    "robots_block_all": false,
+    "url_count": 7,
+    "first_seen": null,
+    "repo_public_routes": 43,
+    "analytics": [
+      "gtag",
+      "ga4",
+      "googletagmanager"
+    ],
+    "has_llms_txt": false,
+    "has_jsonld": true,
+    "jsonld_types": [
+      "SportsActivityLocation"
+    ],
+    "hreflang_locales": [],
+    "same_as": []
+  }
+}

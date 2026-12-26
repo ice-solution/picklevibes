@@ -26,6 +26,7 @@ function emptyPlanBucket() {
     purchaseCount: 0,
     expiresAt: null,
     isActive: false,
+    entitlementId: null,
     history: [],
   };
 }
@@ -198,6 +199,7 @@ router.get('/holders', [auth, adminAuth], async (req, res) => {
       bucket.expiresAt = ent.expiresAt;
       bucket.isActive = new Date(ent.expiresAt) > now;
       bucket.planName = ent.plan?.name || '';
+      bucket.entitlementId = String(ent._id);
 
       // 管理員發／調：無完整審計日誌，最多以最新一筆代表（adjustedBy 或純權益無付款）
       const hasAdminTouch = Boolean(ent.adjustedBy);
@@ -345,6 +347,86 @@ router.put(
       });
     } catch (error) {
       console.error('put user entitlement:', error);
+      res.status(500).json({ message: error.message || '服務器錯誤' });
+    }
+  }
+);
+
+// @route   PATCH /api/monthly-pass-plans/entitlements/:id
+// @desc    Admin 修改已購／已發月卡：完結日及／或計劃類型
+router.patch(
+  '/entitlements/:id',
+  [
+    auth,
+    adminAuth,
+    body('planType').optional().isIn(['reclub_unlimited', 'off_peak']).withMessage('無效月卡類型'),
+    body('expiresAt').optional().isISO8601().withMessage('到期日無效'),
+    body('note').optional().trim().isLength({ max: 200 }),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg });
+      }
+      if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ message: '無效月卡 ID' });
+      }
+      if (req.body.planType == null && req.body.expiresAt == null) {
+        return res.status(400).json({ message: '請提供新計劃或完結日期' });
+      }
+
+      const ent = await UserEntitlement.findById(req.params.id);
+      if (!ent) return res.status(404).json({ message: '月卡紀錄不存在' });
+
+      const adminId = req.user.id || req.user._id;
+      const fromType = ent.planType;
+      let toType = fromType;
+
+      if (req.body.planType && req.body.planType !== fromType) {
+        toType = req.body.planType;
+        const clash = await UserEntitlement.findOne({
+          user: ent.user,
+          planType: toType,
+          _id: { $ne: ent._id },
+        }).select('_id expiresAt');
+        if (clash) {
+          const label = toType === 'reclub_unlimited' ? '任打 Reclub' : '非繁忙時間';
+          return res.status(409).json({
+            message: `此用戶已有「${label}」月卡。同一類型只可保留一張，請先調整或終止另一張。`,
+          });
+        }
+        const plan = await MonthlyPassPlan.findOne({ type: toType });
+        ent.planType = toType;
+        ent.plan = plan?._id || null;
+      }
+
+      if (req.body.expiresAt) {
+        const expiresAt = new Date(req.body.expiresAt);
+        if (Number.isNaN(expiresAt.getTime())) {
+          return res.status(400).json({ message: '到期日無效' });
+        }
+        ent.expiresAt = expiresAt;
+      }
+
+      const fromLabel = fromType === 'reclub_unlimited' ? '任打 Reclub' : '非繁忙時間';
+      const toLabel = toType === 'reclub_unlimited' ? '任打 Reclub' : '非繁忙時間';
+      const autoNote =
+        fromType !== toType
+          ? `管理員將月卡由「${fromLabel}」改為「${toLabel}」`
+          : '管理員修改月卡完結日';
+      ent.note = String(req.body.note || autoNote).trim().slice(0, 200);
+      ent.adjustedBy = adminId;
+      await ent.save();
+
+      const populated = await UserEntitlement.findById(ent._id)
+        .populate('plan', 'name type')
+        .populate('user', 'name email')
+        .lean();
+
+      res.json({ message: '已更新月卡', entitlement: populated });
+    } catch (error) {
+      console.error('patch entitlement:', error);
       res.status(500).json({ message: error.message || '服務器錯誤' });
     }
   }

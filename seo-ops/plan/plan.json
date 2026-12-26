@@ -1,0 +1,618 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-23",
+ "profile_version": 21,
+ "playbooks_sha": "212f827e00b1",
+ "site": "https://picklevibes.hk",
+ "stage": {
+  "id": 2,
+  "name": "刚上线",
+  "confirmed": true,
+  "rule": 2
+ },
+ "maturity": {
+  "technical": {
+   "level": 3,
+   "status": "partial"
+  },
+  "content": {
+   "level": 2,
+   "status": "ok"
+  },
+  "authority": {
+   "level": 1,
+   "status": "ok"
+  },
+  "geo": {
+   "level": 1,
+   "status": "ok"
+  },
+  "measurement": {
+   "level": 2,
+   "status": "partial"
+  }
+ },
+ "weakest": [
+  "authority",
+  "geo"
+ ],
+ "facts": {
+  "product": {
+   "value": "Picklevibes",
+   "source": "fact:product.name",
+   "confirmed": true
+  },
+  "main_line": {
+   "value": "場地預約",
+   "source": "ring1.main_line",
+   "confirmed": true
+  },
+  "lines": {
+   "value": "場地預約、活動及課程、積分充值、網上商店",
+   "source": "fact:product.lines",
+   "confirmed": true
+  },
+  "customers": {
+   "value": "匹克球愛好者;公司團建活動;聚會",
+   "source": "ring1.customers",
+   "confirmed": true
+  },
+  "conversion": {
+   "value": "B",
+   "source": "ring1.conversion",
+   "confirmed": true
+  },
+  "competitor": {
+   "value": "thebaypickle.com",
+   "source": "ring3.real_competitors",
+   "confirmed": true
+  },
+  "market": {
+   "value": "zh-HK",
+   "source": "ring5.market_first",
+   "confirmed": true
+  },
+  "market_code": {
+   "value": "zh",
+   "source": "ring5.market_first",
+   "confirmed": true
+  }
+ },
+ "strategies": [
+  {
+   "theme": "entity",
+   "name": "品牌实体与 AI 可见度",
+   "name_en": "Brand entity and AI visibility",
+   "plays": [
+    "entity-profiles",
+    "llms-entity-consistent",
+    "brand-serp"
+   ]
+  },
+  {
+   "theme": "indexing",
+   "name": "收录与冷启动",
+   "name_en": "Indexing and cold start",
+   "plays": [
+    "indexing-submit",
+    "index-coverage"
+   ]
+  },
+  {
+   "theme": "links",
+   "name": "外链与合作",
+   "name_en": "Links and partnerships",
+   "plays": [
+    "cold-start-links"
+   ]
+  }
+ ],
+ "items": [
+  {
+   "rank": 1,
+   "id": "entity-profiles",
+   "origin": "builtin",
+   "theme": "entity",
+   "title": "建品牌实体档案:sameAs、各平台主页",
+   "title_en": "Build the brand entity: sameAs and platform profiles",
+   "do": "在首页 Organization 结构化数据里写全 sameAs,把 Picklevibes 的各平台主页名称和简介统一成品牌事实卡;符合收录条件再考虑 Wikidata",
+   "do_en": "Complete sameAs in the homepage Organization markup and align every profile of Picklevibes to the brand fact card; consider Wikidata only if it qualifies",
+   "page_types": [
+    "首页结构化数据",
+    "社媒主页"
+   ],
+   "metric": "sameAs 数量;品牌词搜索结果第一页是自己的页数",
+   "measure": "schema_lint.py;oracle_check.py",
+   "weeks": [
+    1,
+    2
+   ],
+   "score": 6.0,
+   "forced": false,
+   "dims": [
+    "authority",
+    "geo"
+   ],
+   "dim_bonus": 2,
+   "facts_used": [
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/technical/entity-signal-checklist.md",
+   "cmd": "python3 scripts/schema_lint.py --help",
+   "needs": [
+    "entity.profiles",
+    "site.source",
+    "site.public_domain"
+   ],
+   "goal": ""
+  },
+  {
+   "rank": 2,
+   "id": "cold-start-links",
+   "origin": "builtin",
+   "theme": "links",
+   "title": "冷启动外链:目录、上架平台、社区、合作页",
+   "title_en": "Cold-start links: directories, launch platforms, communities, partner pages",
+   "do": "列 匹克球愛好者;公司團建活動;聚會 常去的目录、产品上架平台和社区,以及和 Picklevibes 有集成或合作的公司页面,逐个起草提交或外联稿(用户自己发)",
+   "do_en": "List directories, launch platforms and communities 匹克球愛好者;公司團建活動;聚會 use, plus partner and integration pages, and draft each submission or outreach note (the user sends)",
+   "page_types": [
+    "站外:目录、上架平台、合作页"
+   ],
+   "metric": "引用域数量",
+   "measure": "directory_tracker.py;backlink_import.py",
+   "weeks": [
+    2,
+    7
+   ],
+   "score": 6.0,
+   "forced": false,
+   "dims": [
+    "authority"
+   ],
+   "dim_bonus": 2,
+   "facts_used": [
+    {
+     "slot": "customers",
+     "value": "匹克球愛好者;公司團建活動;聚會",
+     "source": "ring1.customers",
+     "confirmed": true
+    },
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/research/link-intelligence.md",
+   "cmd": "python3 scripts/directory_tracker.py --help",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 3,
+   "id": "indexing-submit",
+   "origin": "builtin",
+   "theme": "indexing",
+   "title": "起草收录提交:GSC、Bing、IndexNow",
+   "title_en": "Draft index submissions: GSC, Bing, IndexNow",
+   "do": "起草 sitemap 提交和 IndexNow 推送(用户自己点提交),先推 場地預約、活動及課程、積分充值、網上商店 的核心页;两周后看收录率",
+   "do_en": "Draft the sitemap submission and IndexNow push (the user clicks submit), core pages for 場地預約、活動及課程、積分充值、網上商店 first; check the index rate after two weeks",
+   "page_types": [
+    "sitemap.xml",
+    "核心页"
+   ],
+   "metric": "已收录页 / sitemap 页",
+   "measure": "GSC 页面报告;sitemap_audit.py",
+   "weeks": [
+    1,
+    2
+   ],
+   "score": 5.0,
+   "forced": false,
+   "dims": [
+    "technical",
+    "measurement"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [
+    {
+     "slot": "lines",
+     "value": "場地預約、活動及課程、積分充值、網上商店",
+     "source": "fact:product.lines",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/technical/validation-guide.md",
+   "cmd": "python3 scripts/indexnow.py --help",
+   "needs": [
+    "site.public_domain"
+   ],
+   "goal": ""
+  },
+  {
+   "rank": 4,
+   "id": "first-core-content",
+   "origin": "builtin",
+   "theme": "content",
+   "title": "第一批核心内容:每条产品线 3–5 篇",
+   "title_en": "First core content: 3-5 pieces per product line",
+   "do": "按需求验证的问题词,给 場地預約 先写 3–5 篇回答 匹克球愛好者;公司團建活動;聚會 买之前常问的问题的内容,每篇链回产品页、导向「B」",
+   "do_en": "From validated question terms, write 3-5 pieces for 場地預約 answering what 匹克球愛好者;公司團建活動;聚會 ask before buying, each linking to the product page and leading to 'B'",
+   "page_types": [
+    "博客 / 指南"
+   ],
+   "metric": "这批页的展示和点击",
+   "measure": "GSC 按页过滤,8 周",
+   "weeks": [
+    2,
+    7
+   ],
+   "score": 4.0,
+   "forced": false,
+   "dims": [
+    "content"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [
+    {
+     "slot": "main_line",
+     "value": "場地預約",
+     "source": "ring1.main_line",
+     "confirmed": true
+    },
+    {
+     "slot": "customers",
+     "value": "匹克球愛好者;公司團建活動;聚會",
+     "source": "ring1.customers",
+     "confirmed": true
+    },
+    {
+     "slot": "conversion",
+     "value": "B",
+     "source": "ring1.conversion",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/content/content-structure-templates.md",
+   "cmd": "python3 scripts/content_score.py --help",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 5,
+   "id": "llms-entity-consistent",
+   "origin": "builtin",
+   "theme": "entity",
+   "title": "让 AI 读得到:llms.txt 和事实一致",
+   "title_en": "Be readable by AI: llms.txt and consistent facts",
+   "do": "上线 llms.txt,按 場地預約、活動及課程、積分充值、網上商店 列核心页;核对官网、文档、社媒上 Picklevibes 的名称和简介一致",
+   "do_en": "Publish llms.txt listing core pages for 場地預約、活動及課程、積分充值、網上商店; check that the name and description of Picklevibes match across site, docs and social",
+   "page_types": [
+    "llms.txt",
+    "品牌事实页"
+   ],
+   "metric": "AI 引荐流量开始出现",
+   "measure": "ai_referral_log.py",
+   "weeks": [
+    3,
+    3
+   ],
+   "score": 4.0,
+   "forced": false,
+   "dims": [
+    "geo"
+   ],
+   "dim_bonus": 1,
+   "facts_used": [
+    {
+     "slot": "lines",
+     "value": "場地預約、活動及課程、積分充值、網上商店",
+     "source": "fact:product.lines",
+     "confirmed": true
+    },
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/content/llms-txt-guide.md",
+   "cmd": "python3 scripts/llmstxt.py --help",
+   "needs": [
+    "site.source"
+   ],
+   "goal": ""
+  },
+  {
+   "rank": 6,
+   "id": "brand-serp",
+   "origin": "builtin",
+   "theme": "entity",
+   "title": "搜 Picklevibes 时第一页都是自己的",
+   "title_en": "Own page one for the Picklevibes name",
+   "do": "搜品牌名时第一页应是官网、文档、各平台主页;被别的同名东西占了就补主页和事实页",
+   "do_en": "Searching the brand should show the site, docs and official profiles on page one; if a namesake takes it, add profiles and a fact page",
+   "page_types": [
+    "首页",
+    "社媒主页"
+   ],
+   "metric": "品牌词第一页自己的结果数",
+   "measure": "oracle_check.py;人工搜一次",
+   "weeks": [
+    4,
+    5
+   ],
+   "score": 4.0,
+   "forced": false,
+   "dims": [
+    "authority"
+   ],
+   "dim_bonus": 2,
+   "facts_used": [
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/content/brand-records.md",
+   "cmd": "python3 scripts/oracle_check.py --help",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 7,
+   "id": "brand-query-baseline",
+   "origin": "builtin",
+   "theme": "measure",
+   "title": "接 GSC,存第一份基线",
+   "title_en": "Connect GSC and save the first baseline",
+   "do": "接上 GSC(服务账号或导出),存第一份 28 天基线:展示、点击、查询词数、品牌词和非品牌词分开;之后每周运营单和它比",
+   "do_en": "Connect GSC (service account or export) and save a first 28-day baseline: impressions, clicks, query count, brand vs non-brand; weekly ops compares to it",
+   "page_types": [
+    "测量"
+   ],
+   "metric": "有 28 天基线",
+   "measure": "gsc_api.py;monitor.py",
+   "weeks": [
+    1,
+    1
+   ],
+   "score": 3.0,
+   "forced": false,
+   "dims": [
+    "measurement"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/monitoring/continuous-operations.md",
+   "cmd": "python3 scripts/gsc_api.py --help",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 8,
+   "id": "index-coverage",
+   "origin": "builtin",
+   "theme": "indexing",
+   "title": "查没收录的原因",
+   "title_en": "Find why pages are not indexed",
+   "do": "两周后看 GSC 页面报告里没收录的 場地預約 页,按原因(已发现未编入、已抓取未编入、重复)分组处理",
+   "do_en": "After two weeks, group unindexed 場地預約 pages in the GSC page report by reason (discovered, crawled not indexed, duplicate) and fix each group",
+   "page_types": [
+    "没收录的页"
+   ],
+   "metric": "已收录页 / sitemap 页",
+   "measure": "GSC 页面报告;sitemap_audit.py",
+   "weeks": [
+    3,
+    4
+   ],
+   "score": 3.0,
+   "forced": false,
+   "dims": [
+    "technical"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [
+    {
+     "slot": "main_line",
+     "value": "場地預約",
+     "source": "ring1.main_line",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/technical/validation-guide.md",
+   "cmd": "python3 scripts/sitemap_audit.py --help",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 9,
+   "id": "weekly-ops",
+   "origin": "builtin",
+   "theme": "measure",
+   "title": "开每周运营单",
+   "title_en": "Start the weekly ops sheet",
+   "do": "每周跑一次 Picklevibes 的运营单:硬告警、本周路线项、只做这一件;连续 4 期,每期看 場地預約 的数",
+   "do_en": "Run the weekly ops sheet for Picklevibes: hard alerts, this week's roadmap item, the single pick; four weeks in a row, watching 場地預約",
+   "page_types": [
+    "测量"
+   ],
+   "metric": "运营单期数和已读",
+   "measure": "project.py ops weekly",
+   "weeks": [
+    2,
+    13
+   ],
+   "score": 2.0,
+   "forced": false,
+   "dims": [
+    "measurement",
+    "technical"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    },
+    {
+     "slot": "main_line",
+     "value": "場地預約",
+     "source": "ring1.main_line",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/monitoring/ops-agenda.md",
+   "cmd": "python3 scripts/project.py ops weekly",
+   "needs": [],
+   "goal": ""
+  },
+  {
+   "rank": 10,
+   "id": "compare-pages",
+   "origin": "builtin",
+   "theme": "content",
+   "title": "对比页和替代页",
+   "title_en": "Comparison and alternative pages",
+   "do": "给 場地預約 做「Picklevibes vs thebaypickle.com」和「thebaypickle.com 替代」页,事实只写能核对的,写清适合 匹克球愛好者;公司團建活動;聚會 的哪种情况",
+   "do_en": "Build 'Picklevibes vs thebaypickle.com' and 'thebaypickle.com alternative' pages for 場地預約; only verifiable facts; say which 匹克球愛好者;公司團建活動;聚會 situation each fits",
+   "page_types": [
+    "对比页",
+    "替代页"
+   ],
+   "metric": "对比页的非品牌点击和「B」",
+   "measure": "GSC + GA4 按页,8 周",
+   "weeks": [
+    3,
+    6
+   ],
+   "score": 2.0,
+   "forced": false,
+   "dims": [
+    "content"
+   ],
+   "dim_bonus": 0,
+   "facts_used": [
+    {
+     "slot": "main_line",
+     "value": "場地預約",
+     "source": "ring1.main_line",
+     "confirmed": true
+    },
+    {
+     "slot": "product",
+     "value": "Picklevibes",
+     "source": "fact:product.name",
+     "confirmed": true
+    },
+    {
+     "slot": "competitor",
+     "value": "thebaypickle.com",
+     "source": "ring3.real_competitors",
+     "confirmed": true
+    },
+    {
+     "slot": "customers",
+     "value": "匹克球愛好者;公司團建活動;聚會",
+     "source": "ring1.customers",
+     "confirmed": true
+    },
+    {
+     "slot": "conversion",
+     "value": "B",
+     "source": "ring1.conversion",
+     "confirmed": true
+    }
+   ],
+   "facts_missing": [],
+   "deny_notes": [],
+   "ref": "references/research/competitor-page-patterns.md",
+   "cmd": "",
+   "needs": [],
+   "goal": ""
+  }
+ ],
+ "more": [],
+ "backlog": [],
+ "skipped": {
+  "done": [
+   {
+    "id": "tech-fix-critical",
+    "title": "先修 {product} 的体检 CRITICAL",
+    "why": "health.critical=0"
+   }
+  ],
+  "vetoed": [],
+  "denied": [],
+  "not_applicable": []
+ },
+ "deny": [],
+ "user_rules": [],
+ "assumptions": {
+  "unconfirmed_facts": [],
+  "unknown_facts": [
+   "jargon",
+   "capacity"
+  ],
+  "skipped_rings": [],
+  "audit_skipped": null,
+  "missing_slots": []
+ },
+ "metrics_by_stage": [
+  [
+   "收录",
+   "GSC 已收录页数 / sitemap 页数"
+  ],
+  [
+   "展示",
+   "近 28 天展示和查询词数"
+  ],
+  [
+   "品牌搜索",
+   "品牌词展示和点击"
+  ],
+  [
+   "引用域",
+   "引用域数量"
+  ]
+ ],
+ "goals": {
+  "text": "B",
+  "kinds": []
+ },
+ "one_market": true,
+ "measured_drop": null,
+ "status": "approved",
+ "approved_at": "2026-12-23T03:28:47Z",
+ "approved_quote": "1A\n2A\n3A"
+}

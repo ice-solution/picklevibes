@@ -1,0 +1,71 @@
+{
+ "sitemap_files": 1,
+ "sitemap_errors": [],
+ "locs_total": 7,
+ "extra_urls": 0,
+ "targets": 7,
+ "checked": 7,
+ "seconds": 8.4,
+ "notes": [],
+ "delay": 0.5,
+ "workers": 4,
+ "sampled": [],
+ "sampled_out": 0,
+ "in_sitemap": [
+  "https://picklevibes.hk/",
+  "https://picklevibes.hk/about",
+  "https://picklevibes.hk/activities",
+  "https://picklevibes.hk/faq",
+  "https://picklevibes.hk/pricing",
+  "https://picklevibes.hk/privacy",
+  "https://picklevibes.hk/terms"
+ ],
+ "rows": [
+  {
+   "url": "https://picklevibes.hk/about",
+   "status": 301,
+   "location": "http://picklevibes.hk/about/"
+  },
+  {
+   "url": "https://picklevibes.hk/pricing",
+   "status": 200,
+   "noindex": false,
+   "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+   "canonical": "https://picklevibes.hk",
+   "canonical_self": false
+  },
+  {
+   "url": "https://picklevibes.hk/faq",
+   "status": 200,
+   "noindex": false,
+   "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+   "canonical": "https://picklevibes.hk",
+   "canonical_self": false
+  },
+  {
+   "url": "https://picklevibes.hk/activities",
+   "status": 200,
+   "noindex": false,
+   "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+   "canonical": "https://picklevibes.hk",
+   "canonical_self": false
+  },
+  {
+   "url": "https://picklevibes.hk/privacy",
+   "status": 200,
+   "noindex": false,
+   "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+   "canonical": "https://picklevibes.hk",
+   "canonical_self": false
+  },
+  {
+   "url": "https://picklevibes.hk/terms",
+   "status": 200,
+   "noindex": false,
+   "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+   "canonical": "https://picklevibes.hk",
+   "canonical_self": false
+  }
+ ],
+ "ok_rows": 1
+}

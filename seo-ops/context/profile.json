@@ -1,0 +1,553 @@
+{
+ "schema": 1,
+ "version": 22,
+ "created": "2026-12-23T02:56:04Z",
+ "updated": "2026-12-23T03:28:47Z",
+ "site": "https://picklevibes.hk",
+ "repo": "..",
+ "market": null,
+ "rings": {
+  "1": {
+   "status": "confirmed",
+   "answers": {
+    "main_line": "場地預約",
+    "conversion": "B",
+    "customers": "匹克球愛好者;公司團建活動;聚會",
+    "profile_ok": "未说"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:00:36Z",
+     "text": "1) 場地預約\n2) B\n3) A, 匹克球愛好者, 公司團建活動, 聚會"
+    },
+    {
+     "at": "2026-12-23T03:00:43Z",
+     "text": "1) 場地預約\n2) B\n3) A, 匹克球愛好者, 公司團建活動, 聚會"
+    }
+   ],
+   "asked_at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:00:43Z"
+  },
+  "2": {
+   "status": "confirmed",
+   "answers": {
+    "pre_purchase_questions": "有冇場地;有冇提供球拍;幾錢",
+    "seasonality": "旺季:夏天同雨天(室內有冷氣,出面太熱);淡季:冬天",
+    "jargon": "(用户不知道)"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:03:15Z",
+     "text": "1: 沒有\n2: 有冇場地, 有冇提供球拍, 幾錢\n3, 有，旺季係summer 同雨天 因為有冷氣打波 出面太熱。淡季就係冬天"
+    }
+   ],
+   "asked_at": "2026-12-23T03:00:47Z",
+   "confirmed_at": "2026-12-23T03:03:15Z"
+  },
+  "3": {
+   "status": "confirmed",
+   "answers": {
+    "real_competitors": "thebaypickle.com;212hk.com;Pickle Lab(其他係友好球館)",
+    "ignore": "所有場地目錄網站(courts.theground.io;hkpicklehub.com;dink.hk;pickle.hk;linkcourt.app 等)",
+    "compliance": "對外內容不可點名任何其他公司"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:07:29Z",
+     "text": "1) thebaypickle, 212hk,  picklelab 都是 其他是友好球館 \n2) 任何場地目錄都不用管\n3) 任何其他公司名都不能點。"
+    }
+   ],
+   "asked_at": "2026-12-23T03:03:15Z",
+   "confirmed_at": "2026-12-23T03:07:29Z"
+  },
+  "4": {
+   "status": "confirmed",
+   "answers": {
+    "history": "(已答,存在 context/private/)",
+    "team_budget": "(已答,存在 context/private/)",
+    "access": "GSC、GA4、CMS、DNS 權限全部喺用戶手;轉化埋點未說",
+    "capacity": "(用户不知道)"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:12:18Z",
+     "text": "(含敏感内容,原话存 context/private/,sha 12db802e4773)"
+    }
+   ],
+   "asked_at": "2026-12-23T03:07:29Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  "5": {
+   "status": "confirmed",
+   "answers": {
+    "market_first": "zh-HK",
+    "formats": "對比頁;工具/計算器;程序化頁面;視頻;文章(人手不足,除非由 agent 起草)",
+    "deny_topics": "没有"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:15:34Z",
+     "text": "1) 中文市場 我主要全都在香港\n2) 呢個我需要你多d例子\n3. 除了A. 因為人手不足 除非你可以提供"
+    },
+    {
+     "at": "2026-12-23T03:27:23Z",
+     "text": "1) 中文市場 我主要全都在香港\n2) 呢個我需要你多d例子\n3. 除了A. 因為人手不足 除非你可以提供\n2A."
+    }
+   ],
+   "asked_at": "2026-12-23T03:12:06Z",
+   "confirmed_at": "2026-12-23T03:27:23Z"
+  },
+  "6": {
+   "status": "confirmed",
+   "answers": {
+    "approve_plan": "可以",
+    "deadline": "没有",
+    "kpi_target": "未说"
+   },
+   "quotes": [
+    {
+     "at": "2026-12-23T03:28:47Z",
+     "text": "1A\n2A\n3A"
+    }
+   ],
+   "asked_at": "2026-12-23T03:27:16Z",
+   "confirmed_at": "2026-12-23T03:28:47Z"
+  }
+ },
+ "facts": [
+  {
+   "key": "product.name",
+   "value": "Picklevibes",
+   "source": "https://picklevibes.hk/",
+   "kind": "fact",
+   "status": "confirmed",
+   "ring": 1,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:00:43Z"
+  },
+  {
+   "key": "product.one_liner",
+   "value": "Picklevibes 是香港最受歡迎的智能無人匹克球室。提供24小時網上自助租場服務，致力於提升您的球技與社交體驗。立即預約，輕鬆享受匹克球樂趣！",
+   "source": "https://picklevibes.hk/",
+   "kind": "fact",
+   "status": "confirmed",
+   "ring": 1,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:00:43Z"
+  },
+  {
+   "key": "pricing.model",
+   "value": null,
+   "source": "查过:https://picklevibes.hk/pricing、https://picklevibes.hk/、client/src/pages/pricing.tsx",
+   "kind": "unknown",
+   "status": "confirmed",
+   "ring": 1,
+   "at": "2026-12-23T02:56:04Z",
+   "note": "定价页、首页、仓库里都没读到价格或收费方式的原文",
+   "confirmed_at": "2026-12-23T03:00:43Z"
+  },
+  {
+   "key": "market.languages",
+   "value": [
+    "zh-HK"
+   ],
+   "source": "用户纠正",
+   "kind": "fact",
+   "status": "corrected",
+   "ring": 5,
+   "at": "2026-12-23T03:15:34Z",
+   "quote": "1) 中文市場 我主要全都在香港\n2) 呢個我需要你多d例子\n3. 除了A. 因為人手不足 除非你可以提供"
+  },
+  {
+   "key": "market.languages",
+   "value": [
+    "zh-HK"
+   ],
+   "source": "用户纠正",
+   "kind": "inferred",
+   "status": "corrected",
+   "ring": 5,
+   "at": "2026-12-23T03:15:34Z",
+   "quote": "1) 中文市場 我主要全都在香港\n2) 呢個我需要你多d例子\n3. 除了A. 因為人手不足 除非你可以提供"
+  },
+  {
+   "key": "site.page_types",
+   "value": [
+    "legal:2",
+    "other:2",
+    "about:1",
+    "help:1",
+    "pricing:1"
+   ],
+   "source": "https://picklevibes.hk/sitemap.xml",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "site.url_count",
+   "value": "7",
+   "source": "https://picklevibes.hk/sitemap.xml",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "tech.framework",
+   "value": "spa",
+   "source": "client/package.json",
+   "kind": "fact",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "tech.rendering",
+   "value": "spa",
+   "source": "client/package.json",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "measurement.analytics",
+   "value": [
+    "gtag",
+    "ga4",
+    "googletagmanager"
+   ],
+   "source": "client/public/index.html",
+   "kind": "fact",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "measurement.analytics",
+   "value": [
+    "gtag",
+    "ga4",
+    "googletagmanager"
+   ],
+   "source": "https://picklevibes.hk/",
+   "kind": "fact",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T02:56:04Z",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "product.lines",
+   "value": [
+    "場地預約",
+    "活動及課程",
+    "積分充值",
+    "網上商店",
+    "VIP會員"
+   ],
+   "source": "client/src/App.tsx",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 1,
+   "at": "2026-12-23T02:56:20Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:00:43Z"
+  },
+  {
+   "key": "conversion.primary",
+   "kind": "fact",
+   "ring": 1,
+   "value": "B",
+   "status": "confirmed",
+   "quote": "1) 場地預約\n2) B\n3) A, 匹克球愛好者, 公司團建活動, 聚會",
+   "at": "2026-12-23T03:00:43Z",
+   "source": "用户回答(第 1 环 conversion)"
+  },
+  {
+   "key": "customers",
+   "kind": "fact",
+   "ring": 1,
+   "value": [
+    "匹克球愛好者",
+    "公司團建活動",
+    "聚會"
+   ],
+   "status": "confirmed",
+   "quote": "1) 場地預約\n2) B\n3) A, 匹克球愛好者, 公司團建活動, 聚會",
+   "at": "2026-12-23T03:00:43Z",
+   "source": "用户回答(第 1 环 customers)"
+  },
+  {
+   "key": "intents.inferred",
+   "value": "購買:匹克球場租用 香港 / pickleball court hong kong / 匹克球場 預約 / 24小時匹克球場;了解:匹克球是什麼 / 匹克球規則 / 匹克球 初學;找活動:公司團建活動 香港 / team building 運動 / 生日派對 場地;比較:匹克球場 價錢 / 匹克球 vs 網球;課程:匹克球課程 香港 / 匹克球 教練",
+   "source": "推測(第1環產品線+客戶),未有GSC數據",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 2,
+   "at": "2026-12-23T03:00:54Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:03:15Z"
+  },
+  {
+   "key": "answer.jargon",
+   "kind": "fact",
+   "ring": 2,
+   "value": null,
+   "status": "unknown",
+   "quote": "1: 沒有\n2: 有冇場地, 有冇提供球拍, 幾錢\n3, 有，旺季係summer 同雨天 因為有冷氣打波 出面太熱。淡季就係冬天",
+   "at": "2026-12-23T03:03:15Z",
+   "source": "用户不知道",
+   "id": "jargon"
+  },
+  {
+   "key": "competitors.serp",
+   "value": "courts.theground.io(場地比較目錄);hkpicklehub.com(場地目錄);dink.hk(場地目錄);pickle.hk(場地目錄);linkcourt.app(攻略);lcsd.gov.hk(康文署 SmartPLAY)",
+   "source": "WebSearch 2026-12-23:匹克球場 租場 香港 / pickleball court booking hong kong indoor / 24小時 室內匹克球場 香港 冷氣 / 匹克球 公司團建活動 香港",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 3,
+   "at": "2026-12-23T03:03:51Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:07:29Z"
+  },
+  {
+   "key": "competitors.business",
+   "value": "212hk.com(黃竹坑,團建強);thebaypickle.com(Bay Pickle 4間,團建/生日);pickle-human.com(荃灣24/7自助,免費借拍);ddclub.com.hk(九龍灣,團建);dinknchic.com(九龍灣24小時,團建);Pickle Ready;Pickle Lab;Pickledise;PickleIsland",
+   "source": "同上 WebSearch;courts.theground.io 場地列表",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 3,
+   "at": "2026-12-23T03:03:51Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:07:29Z"
+  },
+  {
+   "key": "audit.findings",
+   "value": "所有網址回傳同一個 index.html 空殼(同一 title/description,canonical 全部指去首頁,內容約 29 字);不存在嘅網址都回 200(軟 404),llms.txt 都係回 HTML;/about 301 去 http://picklevibes.hk/about/ 再 403(client/public/about 資料夾撞路由);Cloudflare 託管 robots.txt 擋 GPTBot、Google-Extended 等 AI 爬蟲;og:image 用相對路徑;sitemap 只有 7 個網址,冇分店/場地頁;html lang=zh-TW",
+   "source": "project.py run triage history/20261223-120748 + curl 2026-12-23",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 4,
+   "at": "2026-12-23T03:08:55Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:12:18Z"
+  },
+  {
+   "key": "answer.capacity",
+   "kind": "fact",
+   "ring": 4,
+   "value": null,
+   "status": "unknown",
+   "quote": "1.B\n2. 有做過基本的SEO 但一年都沒改過, 沒有被罰, 冇改過url\n3. 我拍板，我寫內容，改標題很快 但現在完全沒有任何content 方式去push. 現在ig, fb 也有賣廣告直到網站。\n4) 全都在我手中",
+   "at": "2026-12-23T03:12:18Z",
+   "source": "用户不知道",
+   "id": "capacity"
+  },
+  {
+   "key": "topic_clusters",
+   "value": "1 租場(核心):匹克球場租場 香港 / 荔枝角匹克球場 / 尖沙咀匹克球場 / 24小時匹克球場;2 價錢同器材:匹克球場 價錢 / 有冇借球拍 / 第一次打匹克球要帶咩;3 天氣同季節:室內冷氣匹克球場 / 落雨打波 / 夏天室內運動;4 團建同聚會:公司團建活動 匹克球 / 生日派對 運動場地 / 聚會好去處;5 入門:匹克球規則 / 匹克球入門 / 匹克球課程",
+   "source": "第2環客戶問題+旺季,第3環搜尋結果(未有GSC數據)",
+   "kind": "inferred",
+   "status": "confirmed",
+   "ring": 5,
+   "at": "2026-12-23T03:12:24Z",
+   "by": "agent",
+   "confirmed_at": "2026-12-23T03:27:23Z"
+  }
+ ],
+ "stage": {
+  "value": 2,
+  "rule_value": 2,
+  "confidence": "guess",
+  "confirmed": true,
+  "id": 2
+ },
+ "events": [],
+ "metrics": {},
+ "deny": [],
+ "existing_context": [],
+ "changelog": [
+  {
+   "version": 1,
+   "at": "2026-12-23T02:56:04Z",
+   "change": "开局:从 product_scan 起草 12 条事实(全部未确认)"
+  },
+  {
+   "version": 2,
+   "at": "2026-12-23T02:56:04Z",
+   "change": "阶段初判:刚上线(guess)"
+  },
+  {
+   "version": 3,
+   "at": "2026-12-23T02:56:04Z",
+   "change": "第 1 环发给用户"
+  },
+  {
+   "version": 4,
+   "at": "2026-12-23T02:56:20Z",
+   "change": "agent 记:product.lines(第 1 环,未确认)"
+  },
+  {
+   "version": 5,
+   "at": "2026-12-23T03:00:36Z",
+   "change": "第 1 环记答案 3 条"
+  },
+  {
+   "version": 6,
+   "at": "2026-12-23T03:00:43Z",
+   "change": "第 1 环记答案 4 条,确认"
+  },
+  {
+   "version": 7,
+   "at": "2026-12-23T03:00:47Z",
+   "change": "第 2 环发给用户"
+  },
+  {
+   "version": 8,
+   "at": "2026-12-23T03:00:54Z",
+   "change": "agent 记:intents.inferred(第 2 环,未确认)"
+  },
+  {
+   "version": 9,
+   "at": "2026-12-23T03:03:15Z",
+   "change": "第 2 环记答案 3 条,确认"
+  },
+  {
+   "version": 10,
+   "at": "2026-12-23T03:03:15Z",
+   "change": "第 3 环发给用户"
+  },
+  {
+   "version": 11,
+   "at": "2026-12-23T03:03:51Z",
+   "change": "agent 记:competitors.serp(第 3 环,未确认)"
+  },
+  {
+   "version": 12,
+   "at": "2026-12-23T03:03:51Z",
+   "change": "agent 记:competitors.business(第 3 环,未确认)"
+  },
+  {
+   "version": 13,
+   "at": "2026-12-23T03:07:29Z",
+   "change": "第 3 环记答案 3 条,确认"
+  },
+  {
+   "version": 14,
+   "at": "2026-12-23T03:07:29Z",
+   "change": "第 4 环发给用户"
+  },
+  {
+   "version": 15,
+   "at": "2026-12-23T03:08:55Z",
+   "change": "agent 记:audit.findings(第 4 环,未确认)"
+  },
+  {
+   "version": 16,
+   "at": "2026-12-23T03:12:06Z",
+   "change": "第 5 环发给用户"
+  },
+  {
+   "version": 17,
+   "at": "2026-12-23T03:12:18Z",
+   "change": "第 4 环记答案 4 条,确认"
+  },
+  {
+   "version": 18,
+   "at": "2026-12-23T03:12:24Z",
+   "change": "agent 记:topic_clusters(第 5 环,未确认)"
+  },
+  {
+   "version": 19,
+   "at": "2026-12-23T03:15:34Z",
+   "change": "第 5 环记答案 2 条,纠正 market.languages"
+  },
+  {
+   "version": 20,
+   "at": "2026-12-23T03:27:16Z",
+   "change": "第 6 环发给用户"
+  },
+  {
+   "version": 21,
+   "at": "2026-12-23T03:27:23Z",
+   "change": "第 5 环记答案 1 条,确认"
+  },
+  {
+   "version": 22,
+   "at": "2026-12-23T03:28:47Z",
+   "change": "第 6 环记答案 3 条,确认"
+  }
+ ],
+ "_schema": {
+  "product.name": [
+   "facts",
+   {
+    "key": "product.name"
+   }
+  ],
+  "product.one_liner": [
+   "facts",
+   {
+    "key": "product.one_liner"
+   }
+  ],
+  "product.lines": [
+   "facts",
+   {
+    "key": "product.lines"
+   }
+  ],
+  "pricing.model": [
+   "facts",
+   {
+    "key": "pricing.model"
+   }
+  ],
+  "conversion.primary": [
+   "facts",
+   {
+    "key": "conversion.primary"
+   }
+  ],
+  "customers": [
+   "facts",
+   {
+    "key": "customers"
+   }
+  ],
+  "market.languages": [
+   "facts",
+   {
+    "key": "market.languages"
+   }
+  ],
+  "stage": "stage.id"
+ },
+ "current_ring": null,
+ "_integrity": {
+  "by": "seo-suite",
+  "sha256": "74dfbfe4d0711386ba1fb91b6376e737e397a84b06228fde33f0d6be5960417a",
+  "rings": {
+   "1": "f73e62ed446a3d1586fb89a001345b6dc2808f5efc242361599dd3f13cd603ed",
+   "2": "063859e8fb645aeb95f1df69e7dfa9dd76ae6bab59b235d6f3f359bb179d3f19",
+   "3": "d17a1f69c38ed9475e89e74cb580396f974a1b4c2b5f9a90b7de16cf9cf67427",
+   "4": "d37d225a1a2f027eb9e92b18ea4bdf56664409fb30a8e1aba793b64824400fb3",
+   "5": "d3899de5ce06d152092788792687f2ab33762a5e8d053c955e39c00066b39d54",
+   "6": "4f9cfa409d52fc2bcd6944a7c2230d5ee0059a1b03345868b9f986b72ad4615e"
+  }
+ },
+ "audit": {
+  "ran": true,
+  "triage": "history/20261223-120748",
+  "baseline": null,
+  "at": "2026-12-23T03:12:18Z"
+ }
+}

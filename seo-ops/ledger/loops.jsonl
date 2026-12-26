@@ -1,0 +1,6 @@
+{"at": "2026-12-23", "loop": "profile-review", "result": "quiet", "fp": null, "why": "档案 2026-12-23 核过,0 天,没到 30 天"}
+{"at": "2026-12-23", "loop": "product-change", "result": "quiet", "fp": null, "why": "sitemap 一级栏目和基线(开局读站点时的栏目(context/scan.json))比,没有新栏目"}
+{"at": "2026-12-23", "loop": "quarterly-review", "result": "quiet", "fp": null, "why": "方案 2026-12-23 定稿,0 天,没到 90 天"}
+{"at": "2026-12-23", "loop": "stage-threshold", "result": "quiet", "fp": null, "why": "指标记录 0 次,不到 4 次"}
+{"at": "2026-12-23", "loop": "site-move", "result": "quiet", "fp": null, "why": "档案里没有改版类事件"}
+{"at": "2026-12-23", "loop": "weekly-ops", "result": "quiet", "fp": null, "why": "上次运营单 2026-12-23"}

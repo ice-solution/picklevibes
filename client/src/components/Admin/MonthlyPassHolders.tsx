@@ -29,6 +29,7 @@ type PlanBucket = {
   expiresAt: string | null;
   isActive: boolean;
   planName?: string;
+  entitlementId?: string | null;
   history: HistoryItem[];
 };
 
@@ -54,6 +55,20 @@ function errMsg(e: unknown) {
   );
 }
 
+const PLAN_LABEL: Record<PlanType, string> = {
+  reclub_unlimited: '任打 Reclub',
+  off_peak: '非繁忙時間',
+};
+
+function toYmdInHk(d?: string | null) {
+  if (!d) return '';
+  try {
+    return new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' });
+  } catch {
+    return '';
+  }
+}
+
 function formatDateTime(d?: string | null) {
   if (!d) return '—';
   try {
@@ -76,7 +91,13 @@ function methodLabel(m?: string) {
   return m || '—';
 }
 
-function StatusCell({ bucket }: { bucket: PlanBucket }) {
+function StatusCell({
+  bucket,
+  onEdit,
+}: {
+  bucket: PlanBucket;
+  onEdit?: () => void;
+}) {
   if (!bucket.expiresAt) {
     return <span className="text-gray-400">—</span>;
   }
@@ -92,6 +113,15 @@ function StatusCell({ bucket }: { bucket: PlanBucket }) {
         {bucket.isActive ? '有效' : '已過期'}
       </span>
       <p className="text-xs text-gray-500">{formatDateTime(bucket.expiresAt)}</p>
+      {onEdit && bucket.entitlementId ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="text-xs font-medium text-teal-700 hover:text-teal-900"
+        >
+          修改
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -119,6 +149,14 @@ const MonthlyPassHolders: React.FC = () => {
     'all'
   );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<{
+    userName: string;
+    fromType: PlanType;
+    entitlementId: string;
+    planType: PlanType;
+    expiresAtYmd: string;
+  } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -148,6 +186,39 @@ const MonthlyPassHolders: React.FC = () => {
     });
   }, [holders, q, statusFilter]);
 
+  const openEdit = (holder: HolderRow, fromType: PlanType) => {
+    const bucket = holder.plans[fromType];
+    if (!bucket.entitlementId || !bucket.expiresAt) return;
+    setEditing({
+      userName: holder.user.name || holder.user.email,
+      fromType,
+      entitlementId: bucket.entitlementId,
+      planType: fromType,
+      expiresAtYmd: toYmdInHk(bucket.expiresAt),
+    });
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    if (!editing.expiresAtYmd) {
+      alert('請選擇完結日期');
+      return;
+    }
+    setSaving(true);
+    try {
+      await axios.patch(`/monthly-pass-plans/entitlements/${editing.entitlementId}`, {
+        planType: editing.planType,
+        expiresAt: `${editing.expiresAtYmd}T23:59:59+08:00`,
+      });
+      setEditing(null);
+      await load();
+    } catch (e) {
+      alert(errMsg(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const toggle = (id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -163,7 +234,7 @@ const MonthlyPassHolders: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-900">月卡持卡人</h2>
           <p className="text-sm text-gray-500 mt-1">
-            列出曾透過付款連結購買或管理員發放月卡嘅用戶；次數按計劃分欄，可展開睇每次紀錄。
+            列出曾透過付款連結購買或管理員發放月卡嘅用戶；可修改計劃同完結日期，次數按計劃分欄，可展開睇每次紀錄。
           </p>
         </div>
         <button
@@ -271,13 +342,19 @@ const MonthlyPassHolders: React.FC = () => {
                           <CountCell bucket={h.plans.reclub_unlimited} />
                         </td>
                         <td className="px-4 py-3">
-                          <StatusCell bucket={h.plans.reclub_unlimited} />
+                          <StatusCell
+                            bucket={h.plans.reclub_unlimited}
+                            onEdit={() => openEdit(h, 'reclub_unlimited')}
+                          />
                         </td>
                         <td className="px-4 py-3">
                           <CountCell bucket={h.plans.off_peak} />
                         </td>
                         <td className="px-4 py-3">
-                          <StatusCell bucket={h.plans.off_peak} />
+                          <StatusCell
+                            bucket={h.plans.off_peak}
+                            onEdit={() => openEdit(h, 'off_peak')}
+                          />
                         </td>
                       </tr>
                       {open && (
@@ -349,6 +426,69 @@ const MonthlyPassHolders: React.FC = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-semibold text-gray-900">修改月卡</h3>
+            <p className="mt-1 text-sm text-gray-600">
+              {editing.userName} · 目前為 {PLAN_LABEL[editing.fromType]}
+            </p>
+            <div className="mt-4 space-y-3">
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">計劃</span>
+                <select
+                  value={editing.planType}
+                  onChange={(e) =>
+                    setEditing((prev) =>
+                      prev
+                        ? { ...prev, planType: e.target.value as PlanType }
+                        : prev
+                    )
+                  }
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-base"
+                >
+                  <option value="reclub_unlimited">任打 Reclub</option>
+                  <option value="off_peak">非繁忙時間</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="font-medium text-gray-700">完結日期</span>
+                <input
+                  type="date"
+                  value={editing.expiresAtYmd}
+                  onChange={(e) =>
+                    setEditing((prev) =>
+                      prev ? { ...prev, expiresAtYmd: e.target.value } : prev
+                    )
+                  }
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-base"
+                />
+                <span className="mt-1 block text-xs text-gray-500">
+                  當日香港時間 23:59 前仍然有效
+                </span>
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={saving || !editing.expiresAtYmd}
+                onClick={() => void saveEdit()}
+                className="rounded-lg bg-teal-600 px-4 py-2 text-sm text-white disabled:opacity-50"
+              >
+                {saving ? '儲存中…' : '儲存'}
+              </button>
+            </div>
           </div>
         </div>
       )}

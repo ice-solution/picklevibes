@@ -1,0 +1,78 @@
+{"run": "2026-12-23", "fp": "8b1f8fc58163", "state": "new", "severity": "WARN", "area": "http", "url": "https://picklevibes.hk/about", "message": "sitemap 里的 URL 重定向"}
+{"run": "2026-12-23", "fp": "3661a3d24932", "state": "new", "severity": "WARN", "area": "canonical", "url": "https://picklevibes.hk/pricing", "message": "canonical 指向别处(在 sitemap 里)"}
+{"run": "2026-12-23", "fp": "8242c5cd3deb", "state": "new", "severity": "WARN", "area": "canonical", "url": "https://picklevibes.hk/faq", "message": "canonical 指向别处(在 sitemap 里)"}
+{"run": "2026-12-23", "fp": "7f53ee99be84", "state": "new", "severity": "WARN", "area": "canonical", "url": "https://picklevibes.hk/activities", "message": "canonical 指向别处(在 sitemap 里)"}
+{"run": "2026-12-23", "fp": "dafb0c9c3bde", "state": "new", "severity": "WARN", "area": "canonical", "url": "https://picklevibes.hk/privacy", "message": "canonical 指向别处(在 sitemap 里)"}
+{"run": "2026-12-23", "fp": "a74f23a377a7", "state": "new", "severity": "WARN", "area": "canonical", "url": "https://picklevibes.hk/terms", "message": "canonical 指向别处(在 sitemap 里)"}
+{"run": "2026-12-23", "fp": "5b6ed3838db2", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "fd20d6934ee4", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "9c8d22b37785", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "e60d42e43d34", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "bfa357276a16", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "7e2e21b92ebf", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "bba98f82fe21", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "f97fac5c81ca", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "31446907a833", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "c05233db726a", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "7b1262108f8c", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "6e5d3fa4c184", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}
+{"run": "2026-12-23", "fp": "79fb869fe9e9", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/pricing", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "f3144220aabe", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/pricing", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "55d6f84825b3", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/pricing", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "0d4d5689d924", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/pricing", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "7a6a22246e27", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/pricing", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "57280dc5a1cd", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/pricing", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "3cdbf5a6280e", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/pricing", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "d9d1d62e04d5", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/pricing", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "2aae2e766967", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/pricing", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "dd960df6bbb0", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/pricing", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "07ad229428d1", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/pricing", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "2c2d3d8013fd", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/pricing", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}
+{"run": "2026-12-23", "fp": "1fca8a5af735", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/faq", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "a210300e041d", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/faq", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "1876bf33b919", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/faq", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "c9bf97e7af71", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/faq", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "cc45bb7c3e0b", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/faq", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "a55d312da620", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/faq", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "26c873395d81", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/faq", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "432e39566d27", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/faq", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "385bc6870410", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/faq", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "a51be7fadad5", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/faq", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "d5331b66e303", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/faq", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "8cb010241968", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/faq", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}
+{"run": "2026-12-23", "fp": "8e6a600a8851", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/activities", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "bd618e084f2f", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/activities", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "4ab9f094f0ba", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/activities", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "3686868cccce", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/activities", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "4b2c9e2f899e", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/activities", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "ed15a95a4773", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/activities", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "d8b41b102076", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/activities", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "121b7a289880", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/activities", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "76c2cc00bd3a", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/activities", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "4663fe0d7d6b", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/activities", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "d4770e4ec83e", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/activities", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "f53b78e8a84e", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/activities", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}
+{"run": "2026-12-23", "fp": "f6cdeb1d6e7c", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/privacy", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "65a56b88537f", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/privacy", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "2765cb594001", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/privacy", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "8fda57d764bd", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/privacy", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "c6c1f00d9dd5", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/privacy", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "79f74b763c64", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/privacy", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "007d43a86e34", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/privacy", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "e8af35faf3aa", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/privacy", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "deceb3be72f6", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/privacy", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "91efc35cb538", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/privacy", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "cf031d580f65", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/privacy", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "2a7b1393befa", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/privacy", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}
+{"run": "2026-12-23", "fp": "3c36367fc0a3", "state": "new", "severity": "WARN", "area": "description", "url": "https://picklevibes.hk/terms", "message": "74 chars 低于下限 77(本套件口径)"}
+{"run": "2026-12-23", "fp": "00e7cf67cafb", "state": "new", "severity": "WARN", "area": "h1", "url": "https://picklevibes.hk/terms", "message": "无 H1"}
+{"run": "2026-12-23", "fp": "cfaad3145aa0", "state": "new", "severity": "WARN", "area": "og", "url": "https://picklevibes.hk/terms", "message": "og:image 非绝对 URL"}
+{"run": "2026-12-23", "fp": "e2a7dcf3e2fe", "state": "new", "severity": "WARN", "area": "content", "url": "https://picklevibes.hk/terms", "message": "词数 29 <200(soft-thin)"}
+{"run": "2026-12-23", "fp": "763561381e6d", "state": "new", "severity": "WARN", "area": "rendering", "url": "https://picklevibes.hk/terms", "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"}
+{"run": "2026-12-23", "fp": "ac40fa932e9c", "state": "new", "severity": "INFO", "area": "rendering", "url": "https://picklevibes.hk/terms", "message": "服务端内容弱:纯文本 84 字(需>500)"}
+{"run": "2026-12-23", "fp": "5ac0598c74ca", "state": "new", "severity": "INFO", "area": "headings", "url": "https://picklevibes.hk/terms", "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"}
+{"run": "2026-12-23", "fp": "d4974c1c7eee", "state": "new", "severity": "INFO", "area": "bluf", "url": "https://picklevibes.hk/terms", "message": "BLUF 密度不足,答案前置可提升 AI 引用"}
+{"run": "2026-12-23", "fp": "865bdc55e07b", "state": "new", "severity": "WARN", "area": "ai-bots", "url": "https://picklevibes.hk/terms", "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"}
+{"run": "2026-12-23", "fp": "53a0ef5fdbc5", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/terms", "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "174d14770b8f", "state": "new", "severity": "INFO", "area": "ai-bots", "url": "https://picklevibes.hk/terms", "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"}
+{"run": "2026-12-23", "fp": "667415b4fe1d", "state": "new", "severity": "INFO", "area": "semantic-html", "url": "https://picklevibes.hk/terms", "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"}

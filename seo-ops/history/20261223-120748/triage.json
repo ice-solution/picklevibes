@@ -1,0 +1,144 @@
+{
+ "schema_version": 1,
+ "generated_at": "2026-12-23T03:08:20+00:00",
+ "site": "https://picklevibes.hk",
+ "market": "en",
+ "run_dir": "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748",
+ "steps": [
+  {
+   "name": "crawl",
+   "cmd": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "/Users/leungkeith/.agents/skills/seo-suite/scripts/site_crawl.py",
+    "https://picklevibes.hk",
+    "--max",
+    "50",
+    "--delay",
+    "1.0",
+    "--out",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/crawl.json",
+    "--urls-out",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/urls.txt"
+   ],
+   "rc": 0,
+   "ok": true,
+   "skipped": null,
+   "artifact": null,
+   "error": null,
+   "duration_s": 24.7
+  },
+  {
+   "name": "audit",
+   "cmd": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "/Users/leungkeith/.agents/skills/seo-suite/scripts/site_audit.py",
+    "https://picklevibes.hk/",
+    "https://picklevibes.hk/pricing",
+    "https://picklevibes.hk/faq",
+    "https://picklevibes.hk/activities",
+    "https://picklevibes.hk/privacy",
+    "--market",
+    "en",
+    "--json"
+   ],
+   "rc": 0,
+   "ok": true,
+   "skipped": null,
+   "artifact": "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/audit.json",
+   "error": null,
+   "duration_s": 6.36
+  },
+  {
+   "name": "health",
+   "cmd": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "/Users/leungkeith/.agents/skills/seo-suite/scripts/health_score.py",
+    "--input",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/audit.json",
+    "--json"
+   ],
+   "rc": 0,
+   "ok": true,
+   "skipped": null,
+   "artifact": "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/health.json",
+   "error": null,
+   "duration_s": 0.04
+  },
+  {
+   "name": "prioritize",
+   "cmd": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "/Users/leungkeith/.agents/skills/seo-suite/scripts/prioritize.py",
+    "--audit",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/audit.json",
+    "--json"
+   ],
+   "rc": 0,
+   "ok": true,
+   "skipped": null,
+   "artifact": "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/priority.json",
+   "error": null,
+   "duration_s": 0.11
+  },
+  {
+   "name": "envelope",
+   "cmd": [
+    "/opt/homebrew/opt/python@3.13/bin/python3.13",
+    "/Users/leungkeith/.agents/skills/seo-suite/scripts/envelope.py",
+    "--audit",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/audit.json",
+    "--out-dir",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/envelope",
+    "--health",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/health.json",
+    "--priority",
+    "/Users/leungkeith/projects/picklevibes/seo-ops/history/20261223-120748/priority.json"
+   ],
+   "rc": 0,
+   "ok": true,
+   "skipped": null,
+   "artifact": null,
+   "error": null,
+   "duration_s": 0.05
+  }
+ ],
+ "findings": [],
+ "verdict": {
+  "site_type": {
+   "suggested": "SaaS / 软件营销站",
+   "share": 0.143,
+   "candidates": [
+    "SaaS / 软件营销站"
+   ],
+   "note": "模糊(首位占比 14% < 30%),列前二请确认;信号: 信号占比 14%(1/7 页)"
+  },
+  "top_actions": [
+   {
+    "rule_id": "ai-bots",
+    "title": "AI 检索 bot 被禁",
+    "severity": "WARN",
+    "affected": 5,
+    "category": "indexability",
+    "reason": "robots.txt 放行 8 个 AI 检索 bot(Semrush 名单)"
+   },
+   {
+    "rule_id": "content",
+    "title": "内容词数异常",
+    "severity": "WARN",
+    "affected": 5,
+    "category": "rankability",
+    "reason": "thin content<100 词:增补实质内容(模板页除外)【本套件口径,参照 SEO 工具常见阈值;非 Google 规定】"
+   },
+   {
+    "rule_id": "description",
+    "title": "description 缺失/越限",
+    "severity": "WARN",
+    "affected": 5,
+    "category": "rankability",
+    "reason": "description<77 chars:扩到 77-155 chars(补齐利益点+CTA)(en 市场阈值,本套件口径;Google 对 title/description 无字数要求,按设备宽度截断)"
+   }
+  ],
+  "basis": "envelope summary",
+  "recheck": "python3 /Users/leungkeith/.agents/skills/seo-suite/scripts/project.py run triage --dir /Users/leungkeith/projects/picklevibes/seo-ops"
+ }
+}

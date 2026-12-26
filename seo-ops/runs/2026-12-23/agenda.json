@@ -1,0 +1,972 @@
+{
+ "kind": "weekly",
+ "date": "2026-12-23",
+ "site": "https://picklevibes.hk",
+ "generated_at": "2026-12-23T03:29:21+00:00",
+ "seconds": 16.2,
+ "hard_alerts": [],
+ "states": [
+  {
+   "state": "new",
+   "fp": "8b1f8fc58163",
+   "area": "http",
+   "url": "https://picklevibes.hk/about",
+   "severity": "WARN",
+   "message": "sitemap 里的 URL 重定向",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "3661a3d24932",
+   "area": "canonical",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "canonical 指向别处(在 sitemap 里)",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "8242c5cd3deb",
+   "area": "canonical",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "canonical 指向别处(在 sitemap 里)",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "7f53ee99be84",
+   "area": "canonical",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "canonical 指向别处(在 sitemap 里)",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "dafb0c9c3bde",
+   "area": "canonical",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "canonical 指向别处(在 sitemap 里)",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "a74f23a377a7",
+   "area": "canonical",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "canonical 指向别处(在 sitemap 里)",
+   "source": "轻检"
+  },
+  {
+   "state": "new",
+   "fp": "5b6ed3838db2",
+   "area": "description",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "fd20d6934ee4",
+   "area": "h1",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "9c8d22b37785",
+   "area": "og",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "e60d42e43d34",
+   "area": "content",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "bfa357276a16",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "7e2e21b92ebf",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "bba98f82fe21",
+   "area": "headings",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "f97fac5c81ca",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "31446907a833",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "c05233db726a",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "7b1262108f8c",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "6e5d3fa4c184",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "79fb869fe9e9",
+   "area": "description",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "f3144220aabe",
+   "area": "h1",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "55d6f84825b3",
+   "area": "og",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "0d4d5689d924",
+   "area": "content",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "7a6a22246e27",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "57280dc5a1cd",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "3cdbf5a6280e",
+   "area": "headings",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "d9d1d62e04d5",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "2aae2e766967",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "dd960df6bbb0",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "07ad229428d1",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "2c2d3d8013fd",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/pricing",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "1fca8a5af735",
+   "area": "description",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "a210300e041d",
+   "area": "h1",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "1876bf33b919",
+   "area": "og",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "c9bf97e7af71",
+   "area": "content",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "cc45bb7c3e0b",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "a55d312da620",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "26c873395d81",
+   "area": "headings",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "432e39566d27",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "385bc6870410",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "a51be7fadad5",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "d5331b66e303",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "8cb010241968",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/faq",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "8e6a600a8851",
+   "area": "description",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "bd618e084f2f",
+   "area": "h1",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "4ab9f094f0ba",
+   "area": "og",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "3686868cccce",
+   "area": "content",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "4b2c9e2f899e",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "ed15a95a4773",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "d8b41b102076",
+   "area": "headings",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "121b7a289880",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "76c2cc00bd3a",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "4663fe0d7d6b",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "d4770e4ec83e",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "f53b78e8a84e",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/activities",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "f6cdeb1d6e7c",
+   "area": "description",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "65a56b88537f",
+   "area": "h1",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "2765cb594001",
+   "area": "og",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "8fda57d764bd",
+   "area": "content",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "c6c1f00d9dd5",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "79f74b763c64",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "007d43a86e34",
+   "area": "headings",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "e8af35faf3aa",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "deceb3be72f6",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "91efc35cb538",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "cf031d580f65",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "2a7b1393befa",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/privacy",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "3c36367fc0a3",
+   "area": "description",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "74 chars 低于下限 77(本套件口径)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "00e7cf67cafb",
+   "area": "h1",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "无 H1",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "cfaad3145aa0",
+   "area": "og",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "og:image 非绝对 URL",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "e2a7dcf3e2fe",
+   "area": "content",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "词数 29 <200(soft-thin)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "763561381e6d",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "ac40fa932e9c",
+   "area": "rendering",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "服务端内容弱:纯文本 84 字(需>500)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "5ac0598c74ca",
+   "area": "headings",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "d4974c1c7eee",
+   "area": "bluf",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "BLUF 密度不足,答案前置可提升 AI 引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "865bdc55e07b",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "WARN",
+   "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "53a0ef5fdbc5",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "174d14770b8f",
+   "area": "ai-bots",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)",
+   "source": "深审"
+  },
+  {
+   "state": "new",
+   "fp": "667415b4fe1d",
+   "area": "semantic-html",
+   "url": "https://picklevibes.hk/terms",
+   "severity": "INFO",
+   "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)",
+   "source": "深审"
+  }
+ ],
+ "verifications": [],
+ "gsc": null,
+ "gsc_crosscheck": null,
+ "ga4": null,
+ "geo": {
+  "reports": [],
+  "crawl": null
+ },
+ "five_lists": null,
+ "ctr_opportunity": [],
+ "recommendation": {
+  "what": "本周路线项 #3:起草收录提交:GSC、Bing、IndexNow",
+  "why": "方案第 1 周;起草 sitemap 提交和 IndexNow 推送(用户自己点提交),先推 場地預約、活動及課程、積分充值、網上商店 的核心页;两周后看收录率;看 已收录页 / sitemap 页,怎么量:GSC 页面报告;sitemap_audit.py;排在前面的 #1 先放着:缺 品牌平台主页链接",
+  "url": null,
+  "source": "plan/plan.json(2026-12-23 定稿)"
+ },
+ "coverage": {
+  "ran": [
+   "轻检 7 个 URL(sitemap 7 条 + GSC 有点击的页,1 个 sitemap 文件,逐个抓、间隔 0.5 秒,8 秒)",
+   "深审 6 页(没有 GSC 页面数据,取 sitemap 前 50 页,7 秒)"
+  ],
+  "skipped": [
+   "外部数据包:seo-ops/raw/ 下没有 seo-ops.external.v1 文件",
+   "搜索爬虫被拒检查:外部数据包里没有 ai_crawl 状态码",
+   "监控库:seo-ops/monitor/ 没有 monitor.db(没配 monitor.py,或新克隆尚未重建)",
+   "GSC 两个来源对账:缺外部 GSC 总数",
+   "AI 引荐(GA4):没配 GA4(GA4_PROPERTY_ID + 服务账号)",
+   "AI 引用周检:外部数据包里没有 geo_citations",
+   "流量 × 抓取交叉:缺 GSC 页面数据"
+  ]
+ },
+ "score_gate": {
+  "sitemap_coverage": 1.0,
+  "light_coverage": 1.0,
+  "deep_pages": 6,
+  "deep_needed": 20,
+  "deep_ratio": 1.0,
+  "ok": false
+ },
+ "score": null,
+ "markets": {
+  "en": {
+   "clicks": 0,
+   "prev_clicks": 0,
+   "impressions": 0,
+   "prev_impressions": 0,
+   "open_issues": 78
+  }
+ },
+ "monthly": null,
+ "external": null,
+ "first_run": true,
+ "roadmap": {
+  "week": 1,
+  "approved_at": "2026-12-23",
+  "items": [
+   {
+    "rank": 1,
+    "id": "entity-profiles",
+    "origin": "builtin",
+    "theme": "entity",
+    "title": "建品牌实体档案:sameAs、各平台主页",
+    "title_en": "Build the brand entity: sameAs and platform profiles",
+    "do": "在首页 Organization 结构化数据里写全 sameAs,把 Picklevibes 的各平台主页名称和简介统一成品牌事实卡;符合收录条件再考虑 Wikidata",
+    "do_en": "Complete sameAs in the homepage Organization markup and align every profile of Picklevibes to the brand fact card; consider Wikidata only if it qualifies",
+    "page_types": [
+     "首页结构化数据",
+     "社媒主页"
+    ],
+    "metric": "sameAs 数量;品牌词搜索结果第一页是自己的页数",
+    "measure": "schema_lint.py;oracle_check.py",
+    "weeks": [
+     1,
+     2
+    ],
+    "score": 6.0,
+    "forced": false,
+    "dims": [
+     "authority",
+     "geo"
+    ],
+    "dim_bonus": 2,
+    "facts_used": [
+     {
+      "slot": "product",
+      "value": "Picklevibes",
+      "source": "fact:product.name",
+      "confirmed": true
+     }
+    ],
+    "facts_missing": [],
+    "deny_notes": [],
+    "ref": "references/technical/entity-signal-checklist.md",
+    "cmd": "python3 scripts/schema_lint.py --help",
+    "needs": [
+     "entity.profiles",
+     "site.source",
+     "site.public_domain"
+    ],
+    "goal": "",
+    "blocked_by": [
+     "品牌平台主页链接"
+    ]
+   },
+   {
+    "rank": 3,
+    "id": "indexing-submit",
+    "origin": "builtin",
+    "theme": "indexing",
+    "title": "起草收录提交:GSC、Bing、IndexNow",
+    "title_en": "Draft index submissions: GSC, Bing, IndexNow",
+    "do": "起草 sitemap 提交和 IndexNow 推送(用户自己点提交),先推 場地預約、活動及課程、積分充值、網上商店 的核心页;两周后看收录率",
+    "do_en": "Draft the sitemap submission and IndexNow push (the user clicks submit), core pages for 場地預約、活動及課程、積分充值、網上商店 first; check the index rate after two weeks",
+    "page_types": [
+     "sitemap.xml",
+     "核心页"
+    ],
+    "metric": "已收录页 / sitemap 页",
+    "measure": "GSC 页面报告;sitemap_audit.py",
+    "weeks": [
+     1,
+     2
+    ],
+    "score": 5.0,
+    "forced": false,
+    "dims": [
+     "technical",
+     "measurement"
+    ],
+    "dim_bonus": 0,
+    "facts_used": [
+     {
+      "slot": "lines",
+      "value": "場地預約、活動及課程、積分充值、網上商店",
+      "source": "fact:product.lines",
+      "confirmed": true
+     }
+    ],
+    "facts_missing": [],
+    "deny_notes": [],
+    "ref": "references/technical/validation-guide.md",
+    "cmd": "python3 scripts/indexnow.py --help",
+    "needs": [
+     "site.public_domain"
+    ],
+    "goal": ""
+   },
+   {
+    "rank": 7,
+    "id": "brand-query-baseline",
+    "origin": "builtin",
+    "theme": "measure",
+    "title": "接 GSC,存第一份基线",
+    "title_en": "Connect GSC and save the first baseline",
+    "do": "接上 GSC(服务账号或导出),存第一份 28 天基线:展示、点击、查询词数、品牌词和非品牌词分开;之后每周运营单和它比",
+    "do_en": "Connect GSC (service account or export) and save a first 28-day baseline: impressions, clicks, query count, brand vs non-brand; weekly ops compares to it",
+    "page_types": [
+     "测量"
+    ],
+    "metric": "有 28 天基线",
+    "measure": "gsc_api.py;monitor.py",
+    "weeks": [
+     1,
+     1
+    ],
+    "score": 3.0,
+    "forced": false,
+    "dims": [
+     "measurement"
+    ],
+    "dim_bonus": 0,
+    "facts_used": [],
+    "facts_missing": [],
+    "deny_notes": [],
+    "ref": "references/monitoring/continuous-operations.md",
+    "cmd": "python3 scripts/gsc_api.py --help",
+    "needs": [],
+    "goal": ""
+   }
+  ]
+ },
+ "single_pick": {
+  "what": "本周没有必须做的事;按内容计划推进",
+  "why": "无硬告警、无变差问题、交叉清单为空",
+  "url": null,
+  "source": null
+ },
+ "loops": {
+  "date": "2026-12-23",
+  "loops": [
+   {
+    "id": "profile-review",
+    "name": "档案核对",
+    "status": "quiet",
+    "why": "档案 2026-12-23 核过,0 天,没到 30 天",
+    "ring": 1,
+    "questions": [],
+    "fp": null
+   },
+   {
+    "id": "product-change",
+    "name": "产品变了",
+    "status": "quiet",
+    "why": "sitemap 一级栏目和基线(开局读站点时的栏目(context/scan.json))比,没有新栏目",
+    "ring": 1,
+    "questions": [],
+    "fp": null
+   },
+   {
+    "id": "quarterly-review",
+    "name": "季度复盘",
+    "status": "quiet",
+    "why": "方案 2026-12-23 定稿,0 天,没到 90 天",
+    "ring": 6,
+    "questions": [],
+    "fp": null
+   },
+   {
+    "id": "stage-threshold",
+    "name": "到了下一阶段的门槛",
+    "status": "quiet",
+    "why": "指标记录 0 次,不到 4 次",
+    "ring": 1,
+    "questions": [],
+    "fp": null
+   },
+   {
+    "id": "site-move",
+    "name": "改版保护",
+    "status": "quiet",
+    "why": "档案里没有改版类事件",
+    "ring": null,
+    "questions": [],
+    "fp": null
+   },
+   {
+    "id": "weekly-ops",
+    "name": "每周运营单",
+    "status": "quiet",
+    "why": "上次运营单 2026-12-23",
+    "ring": null,
+    "questions": [],
+    "fp": null
+   }
+  ],
+  "questions": [],
+  "changes": []
+ },
+ "playbook": null,
+ "signups": null,
+ "needs": {
+  "list": [
+   "品牌在各平台的主页链接(Instagram、LinkedIn、YouTube 这类,有几个给几个):sameAs 要用真实链接,拿到之前这一项先放着(#1 要用)"
+  ],
+  "listed_before": [],
+  "no_source": false
+ },
+ "gsc_export": null,
+ "ws": "/Users/leungkeith/projects/picklevibes/seo-ops",
+ "first_screen": "===== 下面这块原样发给用户(到下面那行等号为止;不改写、不删、不加别的问题)=====\n**https://picklevibes.hk · 每周运营 · 2026-12-23**\n\n- 档案:上次和你核对是 2026-12-23(0 天前)\n- 产品阶段:刚上线(你确认过)\n- 方案:2026-12-23 定稿,现在是第 1 周;本周路线项:#1 建品牌实体档案:sameAs、各平台主页;#3 起草收录提交:GSC、Bing、IndexNow;#7 接 GSC,存第一份基线\n- 这周做:本周路线项 #3:起草收录提交:GSC、Bing、IndexNow\n\n待你补的材料(不急,不用现在回;有了直接发我):\n- 品牌在各平台的主页链接(Instagram、LinkedIn、YouTube 这类,有几个给几个):sameAs 要用真实链接,拿到之前这一项先放着(#1 要用)\n\n这周不需要你回答,我直接做「本周路线项 #3:起草收录提交:GSC、Bing、IndexNow」。\n===== 原样发给用户到这里为止 =====\n\n## 给 agent(不发给用户)\n- 把上面那块原样发给用户,不停:接着直接做「这周做」那一件,做完报告做了什么、产出在哪。\n- 现状以这条命令现算的为准:不要读 runs/*/agenda.md 旧运营单当现状,也不要自己写摘要替代上面那块。\n- 运营单全文在下面,做完照最后一节「做完运营单以后」做。\n"
+}

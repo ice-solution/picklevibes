@@ -1,0 +1,796 @@
+{
+ "schema_version": 1,
+ "market": "en",
+ "limits": {
+  "title": {
+   "unit": "chars",
+   "min": 20,
+   "max": 60,
+   "ideal_min": null
+  },
+  "description": {
+   "unit": "chars",
+   "min": 77,
+   "max": 155
+  }
+ },
+ "audited": 6,
+ "critical": 0,
+ "results": {
+  "https://picklevibes.hk/": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  },
+  "https://picklevibes.hk/pricing": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  },
+  "https://picklevibes.hk/faq": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  },
+  "https://picklevibes.hk/activities": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  },
+  "https://picklevibes.hk/privacy": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  },
+  "https://picklevibes.hk/terms": {
+   "verdict": "pass",
+   "findings": [
+    {
+     "severity": "WARN",
+     "area": "description",
+     "message": "74 chars 低于下限 77(本套件口径)"
+    },
+    {
+     "severity": "WARN",
+     "area": "h1",
+     "message": "无 H1"
+    },
+    {
+     "severity": "WARN",
+     "area": "og",
+     "message": "og:image 非绝对 URL"
+    },
+    {
+     "severity": "WARN",
+     "area": "content",
+     "message": "词数 29 <200(soft-thin)"
+    },
+    {
+     "severity": "WARN",
+     "area": "rendering",
+     "message": "CSR 疑似:空挂载点 ['root'] 且纯文本 84 字/text-HTML 比 0.0228(阈值:文本<200 字或比值<0.02)——AI 爬虫多不执行 JS"
+    },
+    {
+     "severity": "INFO",
+     "area": "rendering",
+     "message": "服务端内容弱:纯文本 84 字(需>500)"
+    },
+    {
+     "severity": "INFO",
+     "area": "headings",
+     "message": "H2 仅 0 个(<2)——AI 分块依赖标题层级(H1==1 且 H2>=2)"
+    },
+    {
+     "severity": "INFO",
+     "area": "bluf",
+     "message": "BLUF 密度不足,答案前置可提升 AI 引用"
+    },
+    {
+     "severity": "WARN",
+     "area": "ai-bots",
+     "message": "Google-Extended 被禁——robots token 非爬虫(单列),影响 Gemini 训练/落地引用"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "GPTBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "ai-bots",
+     "message": "ClaudeBot 被禁(训练型,不影响搜索可见性,仅提示)"
+    },
+    {
+     "severity": "INFO",
+     "area": "semantic-html",
+     "message": "语义 HTML 比值 0.0% <10%(阈值自定,官方未公开)"
+    }
+   ],
+   "meta": {
+    "title": "Picklevibes | 香港智能匹克球室租場 | 24小時無人自助預約",
+    "title_len": "37 chars/60",
+    "desc_len": "74 chars/155",
+    "words": 29,
+    "h1": 0,
+    "jsonld": 1,
+    "links": 0,
+    "serp_title_check": {
+     "checked": false,
+     "reason": "未提供 --serp-titles(搜索结果里显示的标题只能来自 SERP 导出;GSC Search Analytics API 不返回标题),title 与 SERP 标题一致性未检查"
+    }
+   },
+   "ai_search_health": {
+    "score": 45,
+    "bots": {
+     "allowed": [
+      "ChatGPT-User",
+      "OAI-SearchBot",
+      "Googlebot",
+      "Perplexity-User",
+      "PerplexityBot",
+      "Claude-User",
+      "Claude-SearchBot"
+     ],
+     "blocked": [
+      "Google-Extended"
+     ]
+    },
+    "last_modified_days": 0,
+    "semantic_ratio": 0.0,
+    "checks": [
+     {
+      "id": "bots",
+      "pass": false,
+      "detail": "被禁: Google-Extended"
+     },
+     {
+      "id": "llms_txt",
+      "pass": true,
+      "detail": "llms.txt 存在"
+     },
+     {
+      "id": "freshness",
+      "pass": true,
+      "detail": "Last-Modified 0 天前(>183 天=6 个月触发,Semrush 官方)"
+     },
+     {
+      "id": "semantic_html",
+      "pass": false,
+      "detail": "语义标签比值 0.0%(<10% 触发;阈值自定[推断],官方未公开)"
+     },
+     {
+      "id": "content_length",
+      "pass": true,
+      "detail": "词数 29(>15000 触发内容过长;阈值自定[推断])"
+     },
+     {
+      "id": "bluf",
+      "pass": false,
+      "detail": "score 0.00(pass≥0.5);首块 84 字(≤100),直答短语未见,li 0 个(≤3)"
+     }
+    ]
+   }
+  }
+ },
+ "seconds": 7.4
+}
