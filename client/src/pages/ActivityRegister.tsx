@@ -192,12 +192,12 @@ const ActivityRegister: React.FC = () => {
         }));
       }
 
-      if (!data.canRegister) {
+      if (!data.canRegister && !(multi && data.userRegistration)) {
         if (data.isExpired) {
           setError(t('activityRegister.errors.cannotRegister.expired'));
-        } else if (data.isFull && !(multi && data.userRegistration)) {
+        } else if (data.isFull) {
           setError(t('activityRegister.errors.cannotRegister.full'));
-        } else if (!(multi && data.userRegistration)) {
+        } else {
           setError(t('activityRegister.errors.cannotRegister.general'));
         }
       }
@@ -226,7 +226,12 @@ const ActivityRegister: React.FC = () => {
     }
   };
 
+  const sessionStarted = (session: ActivitySession) =>
+    new Date(session.startAt).getTime() <= Date.now();
+
   const toggleSession = (sessionId: string) => {
+    const session = openSessions.find((s) => s._id === sessionId);
+    if (session && sessionStarted(session)) return;
     setSelectedSessionIds((prev) =>
       prev.includes(sessionId) ? prev.filter((id) => id !== sessionId) : [...prev, sessionId]
     );
@@ -370,9 +375,13 @@ const ActivityRegister: React.FC = () => {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <CheckCircleIcon className="h-16 w-16 text-green-500 mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('activityRegister.success.title')}</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">
+            {isMultiUpdate ? '課堂已更新' : t('activityRegister.success.title')}
+          </h2>
           <p className="text-gray-600 mb-6">
-            {t('activityRegister.success.message', { title: activity?.title })}
+            {isMultiUpdate
+              ? `已更新活動「${activity?.title || ''}」的課堂選擇`
+              : t('activityRegister.success.message', { title: activity?.title })}
             <br />
             {t('activityRegister.success.redirect')}
           </p>
@@ -467,7 +476,7 @@ const ActivityRegister: React.FC = () => {
               </h2>
               {isMultiUpdate && (
                 <p className="mb-4 text-sm text-gray-600">
-                  你可以加選新課堂（只收新增部分），或取消已選課堂（將退回該堂積分）。人數沿用首次報名設定。
+                  你可以補選尚未開始而又有位的課堂（只收新增部分），或取消尚未開始的已選課堂（將退回該堂積分）。已開始的課堂不能更改。人數沿用首次報名設定。
                 </p>
               )}
 
@@ -495,7 +504,8 @@ const ActivityRegister: React.FC = () => {
                       {openSessions.map((session) => {
                         const spots = sessionSpots(session);
                         const alreadyHeld = previouslySelectedIds.includes(session._id);
-                        const disabled = spots < 1 && !alreadyHeld;
+                        const started = sessionStarted(session);
+                        const disabled = started || (spots < 1 && !alreadyHeld);
                         const checked = selectedSessionIds.includes(session._id);
                         return (
                           <label
@@ -526,6 +536,7 @@ const ActivityRegister: React.FC = () => {
                               <div className="text-xs text-gray-500 mt-0.5">
                                 剩餘 {spots} 位
                                 {alreadyHeld ? ' · 已報名' : ''}
+                                {started ? ' · 已開始' : ''}
                                 {session.status === 'confirmed' ? ' · 已成團' : ''}
                                 {session.minToConfirm
                                   ? ` · 成團 ${session.minToConfirm} 人`

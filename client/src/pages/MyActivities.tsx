@@ -26,6 +26,7 @@ interface ActivityRegistration {
   createdAt: string;
   cancelledAt?: string;
   cancellationReason?: string;
+  selectedSessionIds?: string[];
   activity: {
     _id: string;
     title: string;
@@ -35,6 +36,14 @@ interface ActivityRegistration {
     location: string;
     status: 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
     poster?: string;
+    courseMode?: 'single' | 'multi_session';
+    sessions?: Array<{
+      _id: string;
+      startAt: string;
+      status?: string;
+      maxParticipants?: number;
+      currentParticipants?: number;
+    }>;
   };
 }
 
@@ -188,6 +197,21 @@ const MyActivities: React.FC = () => {
       default:
         return status;
     }
+  };
+
+  const canAddSessions = (registration: ActivityRegistration) => {
+    if (registration.status !== 'registered') return false;
+    if (registration.activity?.courseMode !== 'multi_session') return false;
+    const held = new Set((registration.selectedSessionIds || []).map(String));
+    const now = Date.now();
+    return (registration.activity.sessions || []).some((session) => {
+      if (session.status === 'cancelled') return false;
+      if (new Date(session.startAt).getTime() <= now) return false;
+      if (held.has(String(session._id))) return true;
+      const spots =
+        Number(session.maxParticipants || 0) - Number(session.currentParticipants || 0);
+      return spots > 0;
+    });
   };
 
   const canCancel = (registration: ActivityRegistration) => {
@@ -385,6 +409,14 @@ const MyActivities: React.FC = () => {
                         <EyeIcon className="h-4 w-4 mr-2" />
                         查看活動
                       </Link>
+                      {canAddSessions(registration) && (
+                        <Link
+                          to={`/activities/${registration.activity._id}/register`}
+                          className="flex items-center px-3 py-2 text-primary-700 border border-primary-300 rounded-lg hover:bg-primary-50 transition-colors"
+                        >
+                          補選課堂
+                        </Link>
+                      )}
                       {/* 取消報名功能暫時隱藏，保留代碼以備將來使用 */}
                       {false && canCancel(registration) && (
                         <button

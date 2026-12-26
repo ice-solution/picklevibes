@@ -26,6 +26,7 @@ const {
   maybeConfirmSessionsAfterRegistration,
   cancelActivitySession,
   recountSessionParticipants,
+  notifyAdminsOfSessionChange,
 } = require('../services/activityCourseService');
 
 const router = express.Router();
@@ -862,7 +863,7 @@ router.get('/user/registrations', auth, async (req, res) => {
     const registrations = await ActivityRegistration.find(query)
       .populate({
         path: 'activity',
-        select: 'title description startDate endDate location status poster isActive'
+        select: 'title description startDate endDate location status poster isActive courseMode sessions'
       })
       .sort({ createdAt: -1 })
       .limit(limit * 1)
@@ -1013,8 +1014,19 @@ router.get('/:id', optionalAuth, async (req, res) => {
       activity.isActive &&
       activity.status !== 'cancelled' &&
       new Date() < activity.registrationDeadline;
-    // 多分堂：已報名仍可加堂／改選（只要仍有可選課堂或已持有課堂）
-    const canRegisterMulti = multi && withinDeadline && anyOpenSession;
+    const heldIds = new Set((userRegistration?.selectedSessionIds || []).map(String));
+    const nowForSessions = new Date();
+    // 已報名：之後仍可補揀「未開始」且有位的堂，不受報名截止或課程已開始限制
+    const canUpdateLater = sessionsView.some((s) => {
+      if (s.status === 'cancelled') return false;
+      if (new Date(s.startAt) <= nowForSessions) return false;
+      return heldIds.has(String(s._id)) || s.availableSpots > 0;
+    });
+    const canRegisterMulti = multi && (
+      userRegistration
+        ? activity.isActive && activity.status !== 'cancelled' && canUpdateLater
+        : withinDeadline && anyOpenSession
+    );
     const canRegisterSingle =
       Boolean(activity.canRegister) && !userRegistration;
 
@@ -1331,10 +1343,6 @@ router.post('/:id/register', [
     if (!activity.isActive || activity.status === 'cancelled') {
       return res.status(400).json({ message: '活動不可報名' });
     }
-    if (now > activity.registrationDeadline) {
-      return res.status(400).json({ message: '活動報名已截止' });
-    }
-
     // 檢查用戶是否已報名（多分堂允許再次提交以加堂／改選）
     const existingRegistration = await ActivityRegistration.findOne({
       activity: activityId,
@@ -1345,6 +1353,11 @@ router.post('/:id/register', [
       multi &&
       existingRegistration &&
       existingRegistration.status === 'registered';
+
+    // 首次報名仍受截止限制；已報名的多分堂可在課堂開始前補選
+    if (now > activity.registrationDeadline && !isMultiUpdate) {
+      return res.status(400).json({ message: '活動報名已截止' });
+    }
 
     if (existingRegistration && !isMultiUpdate) {
       if (existingRegistration.status === 'registered') {
@@ -1361,6 +1374,7 @@ router.post('/:id/register', [
     let baseCost = 0;
     let refundAmount = 0;
     const touchedSessionIds = [];
+    let sessionChange = { toAdd: [], toRemove: [], prevIds: [] };
 
     if (multi) {
       selectedIds = Array.isArray(selectedSessionIds)
@@ -1385,6 +1399,16 @@ router.post('/:id/register', [
       const nextSet = new Set(uniqueIds);
       const toAdd = uniqueIds.filter((id) => !prevSet.has(id));
       const toRemove = prevIds.filter((id) => !nextSet.has(id));
+      sessionChange = { toAdd, toRemove, prevIds };
+
+      if (isMultiUpdate) {
+        for (const sid of toRemove) {
+          const session = (activity.sessions || []).id(sid);
+          if (session && new Date(session.startAt) <= now) {
+            return res.status(400).json({ message: '已開始的課堂不能取消' });
+          }
+        }
+      }
 
       if (isMultiUpdate && toAdd.length === 0 && toRemove.length === 0) {
         // 僅更新聯絡／備註
@@ -1415,6 +1439,9 @@ router.post('/:id/register', [
         }
         if (session.status === 'cancelled') {
           return res.status(400).json({ message: '所選課堂已取消，請重新選擇' });
+        }
+        if (!prevSet.has(sid) && new Date(session.startAt) <= now) {
+          return res.status(400).json({ message: '已開始的課堂不能再加選' });
         }
         const held = prevSet.has(sid) ? effectiveCount : 0;
         const remaining =
@@ -1669,6 +1696,28 @@ router.post('/:id/register', [
       );
     } catch (emailError) {
       console.error('發送活動報名確認電郵失敗:', emailError);
+    }
+
+    if (
+      isMultiUpdate &&
+      (sessionChange.toAdd.length > 0 || sessionChange.toRemove.length > 0)
+    ) {
+      try {
+        const labelOf = (sid) => {
+          const session = (activity.sessions || []).id(sid);
+          return session ? formatSessionLabel(session) : sid;
+        };
+        await notifyAdminsOfSessionChange({
+          activity,
+          user: req.user,
+          participantCount: registration.participantCount,
+          addedLabels: sessionChange.toAdd.map(labelOf),
+          removedLabels: sessionChange.toRemove.map(labelOf),
+          selectedLabels: (registration.selectedSessionIds || []).map((sid) => labelOf(String(sid))),
+        });
+      } catch (notifyErr) {
+        console.error('加堂 WhatsApp 通知店鋪失敗:', notifyErr);
+      }
     }
 
     console.log(

@@ -5,6 +5,7 @@
 const Activity = require('../models/Activity');
 const ActivityRegistration = require('../models/ActivityRegistration');
 const UserBalance = require('../models/UserBalance');
+const Store = require('../models/Store');
 const whatsapp = require('./whatsappMessagingService');
 
 function isMultiSession(activity) {
@@ -295,6 +296,72 @@ function normalizeSessionsFromBody(raw) {
   }));
 }
 
+async function resolveActivityStore(activity) {
+  const storeId = activity?.store?._id || activity?.store;
+  if (storeId) {
+    const byId = await Store.findById(storeId).select('name extraServiceNotify').lean();
+    if (byId) return byId;
+  }
+  const location = String(activity?.location || '').trim();
+  if (!location) return null;
+  return Store.findOne({ address: location }).select('name extraServiceNotify').lean();
+}
+
+/**
+ * 用戶事後加選／改選課堂後，WhatsApp 通知該店「額外服務準備」電話。
+ */
+async function notifyAdminsOfSessionChange({
+  activity,
+  user,
+  participantCount,
+  addedLabels,
+  removedLabels,
+  selectedLabels,
+}) {
+  const store = await resolveActivityStore(activity);
+  const phones = [
+    ...new Set(
+      (store?.extraServiceNotify?.notifyPhones || [])
+        .map((p) => String(p || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+  if (!phones.length) {
+    console.warn(
+      '[activityCourse] 店鋪未設定額外服務通知電話，略過加堂 WhatsApp',
+      activity?.title || '',
+      store?.name || activity?.location || ''
+    );
+    return { sent: 0, skipped: true, reason: 'no_store_phone' };
+  }
+  if (!whatsapp.isWhatsAppConfigured()) {
+    console.warn('[activityCourse] WhatsApp 未設定，略過加堂通知');
+    return { sent: 0, skipped: true, reason: 'not_configured' };
+  }
+
+  const lines = [
+    '【分堂課程更新】',
+    `課程：${activity.title}`,
+    `學員：${user?.name || '—'} ${user?.phone || ''}`.trim(),
+    `人數：${participantCount} 人`,
+  ];
+  if (addedLabels.length) {
+    lines.push('新增課堂：');
+    addedLabels.forEach((label) => lines.push(`• ${label}`));
+  }
+  if (removedLabels.length) {
+    lines.push('取消課堂：');
+    removedLabels.forEach((label) => lines.push(`• ${label}`));
+  }
+  if (selectedLabels.length) {
+    lines.push('目前已選：');
+    selectedLabels.forEach((label) => lines.push(`• ${label}`));
+  }
+
+  const result = await whatsapp.sendTextToMany(phones, lines.join('\n'));
+  return { sent: phones.length, result };
+}
+
 module.exports = {
   isMultiSession,
   sessionUnitPrice,
@@ -304,4 +371,5 @@ module.exports = {
   cancelActivitySession,
   validateMultiSessionPayload,
   normalizeSessionsFromBody,
+  notifyAdminsOfSessionChange,
 };

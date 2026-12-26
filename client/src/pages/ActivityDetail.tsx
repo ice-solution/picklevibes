@@ -196,6 +196,10 @@ const ActivityDetail: React.FC = () => {
     if (!activity) return false;
     // 單次活動：已報名不可再報；多分堂：允許加堂／改選
     if (activity.userRegistration && !isMulti) return false;
+    // 已報名的多分堂：只要仍有未開始、可補選的堂，就可以再入去 tick
+    if (activity.userRegistration && isMulti) {
+      return Boolean(activity.canRegister);
+    }
     // 以前端時間動態判斷：非 upcoming 一律不可報名
     const derived = getDerivedStatus(activity);
     if (derived !== 'upcoming') return false;
